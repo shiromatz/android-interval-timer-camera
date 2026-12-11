@@ -13,34 +13,68 @@ permissions:
   contents: write
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      skip_build: ${{ steps.impact.outputs.skip_build }}
+    steps:
+      - uses: actions/checkout@v5.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node --test scripts/ci-impact.node-test.mjs
+      - id: impact
+        run: node scripts/ci-impact.mjs --github
+        env:
+          CI_EVENT_NAME: ${{ github.event_name }}
+          CI_REF: ${{ github.ref }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
   build:
+    needs: plan
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
 
     steps:
+      - name: Require a successful change plan
+        run: |
+          test "${{ needs.plan.result }}" = success
+          if [ "${{ needs.plan.outputs.skip_build }}" = true ]; then
+            echo "Only documentation or explicitly local development files changed; build/deploy skipped."
+          fi
       - name: Check out repository
+        if: needs.plan.outputs.skip_build != 'true'
         uses: actions/checkout@v5.0.1
 
       - name: Set up JDK
+        if: needs.plan.outputs.skip_build != 'true'
         uses: actions/setup-java@v5.2.0
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Make Gradle wrapper executable
+        if: needs.plan.outputs.skip_build != 'true'
         run: chmod +x ./gradlew
 
       - name: Build and verify debug APK
+        if: needs.plan.outputs.skip_build != 'true'
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --no-daemon
 
       - name: Upload debug APK artifact
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ needs.plan.outputs.skip_build != 'true' && (!startsWith(github.ref, 'refs/tags/')) }}
         uses: actions/upload-artifact@v7.0.1
         with:
           name: LongIntervalCamera-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Check release signing secrets
-        if: startsWith(github.ref, 'refs/tags/')
+        if: ${{ needs.plan.outputs.skip_build != 'true' && (startsWith(github.ref, 'refs/tags/')) }}
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -53,14 +87,14 @@ jobs:
           test -n "$RELEASE_KEY_PASSWORD"
 
       - name: Decode release keystore
-        if: startsWith(github.ref, 'refs/tags/')
+        if: ${{ needs.plan.outputs.skip_build != 'true' && (startsWith(github.ref, 'refs/tags/')) }}
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
 
       - name: Build signed release APK
-        if: startsWith(github.ref, 'refs/tags/')
+        if: ${{ needs.plan.outputs.skip_build != 'true' && (startsWith(github.ref, 'refs/tags/')) }}
         env:
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -69,14 +103,14 @@ jobs:
         run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: Prepare release artifacts
-        if: startsWith(github.ref, 'refs/tags/')
+        if: ${{ needs.plan.outputs.skip_build != 'true' && (startsWith(github.ref, 'refs/tags/')) }}
         run: |
           mkdir -p artifacts
           cp app/build/outputs/apk/release/app-release.apk artifacts/LongIntervalCamera-release.apk
           sha256sum artifacts/LongIntervalCamera-release.apk > artifacts/LongIntervalCamera-release.apk.sha256
 
       - name: Upload release APK artifact
-        if: startsWith(github.ref, 'refs/tags/')
+        if: ${{ needs.plan.outputs.skip_build != 'true' && (startsWith(github.ref, 'refs/tags/')) }}
         uses: actions/upload-artifact@v7.0.1
         with:
           name: LongIntervalCamera-release-apk
@@ -85,7 +119,7 @@ jobs:
             artifacts/LongIntervalCamera-release.apk.sha256
 
       - name: Publish APK to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: ${{ needs.plan.outputs.skip_build != 'true' && (startsWith(github.ref, 'refs/tags/')) }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
