@@ -167,3 +167,18 @@ git push origin v1.0.1
 ## License
 
 This project is released under the MIT License. See [LICENSE](LICENSE) for details.
+
+## CI/CD for documentation and local development
+
+Builds and publication are skipped only when every changed path is prose in
+`docs/` or `notes/` (`.md` or `.txt`), root `AGENTS.md`, `PLANS.md`, or
+`README.md`, selected `.vscode` settings (`settings.json`, `extensions.json`,
+`launch.json`, `tasks.json`), or files in `.devcontainer/`, `local-dev/`, or
+`scripts/local-dev/`. The local-dev directories are reserved for manual local
+development tooling; runtime code, builds, and CI must not import them.
+
+Runtime code, public assets, data, dependency manifests/locks, interpreter
+version files, general scripts, CI configuration, and deployment configuration
+retain normal validation. Mixed changes, unavailable comparison history,
+manual Actions runs, and release tags retain normal builds. The path-policy tests run with
+`node --test scripts/ci-impact.node-test.mjs`.
