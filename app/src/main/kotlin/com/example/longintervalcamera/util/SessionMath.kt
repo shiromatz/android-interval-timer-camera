@@ -6,6 +6,13 @@ object SessionMath {
         return ((endMillis - startMillis) / intervalMillis) + 1L
     }
 
+    // A start in the past gets one late capture, then continues on the original grid.
+    fun estimateRemainingCaptures(startMillis: Long, endMillis: Long, intervalMillis: Long, nowMillis: Long): Long {
+        val total = estimateCaptureCount(startMillis, endMillis, intervalMillis)
+        if (total == 0L || nowMillis <= startMillis) return total
+        return (total - (nowMillis - startMillis) / intervalMillis).coerceAtLeast(0L)
+    }
+
     fun nextScheduledAfter(
         previousScheduledMillis: Long,
         intervalMillis: Long,

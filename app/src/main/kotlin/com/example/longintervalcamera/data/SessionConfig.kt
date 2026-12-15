@@ -16,5 +16,11 @@ data class SessionConfig(
     val lastCaptureTimeMillis: Long?,
     val lastResult: String?,
     val runningStartedTimeMillis: Long? = null,
-    val consecutiveCameraFailures: Int = 0
-)
+    val consecutiveCameraFailures: Int = 0,
+    /** Attempts that produced no photo: skipped for low battery, or failed. */
+    val missedCount: Int = 0
+) {
+    companion object {
+        const val RESULT_RESUMED = "RESUMED"
+    }
+}

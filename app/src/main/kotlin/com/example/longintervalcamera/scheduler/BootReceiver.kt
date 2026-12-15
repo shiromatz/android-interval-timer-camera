@@ -6,12 +6,14 @@ import android.content.Intent
 import com.example.longintervalcamera.data.CaptureResult
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
+import com.example.longintervalcamera.notification.SessionNotifier
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val repository = SessionRepository(context)
-        repository.updateSession { config ->
+        val interrupted = repository.getSession()?.status?.isUnfinished == true
+        val updated = repository.updateSession { config ->
             if (config.status.isUnfinished) {
                 config.copy(
                     status = SessionStatus.PAUSED,
@@ -22,5 +24,6 @@ class BootReceiver : BroadcastReceiver() {
                 config
             }
         }
+        if (interrupted && updated != null) SessionNotifier(context).showInterruptedByReboot(updated)
     }
 }

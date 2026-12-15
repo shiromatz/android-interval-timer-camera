@@ -2,6 +2,7 @@ package com.example.longintervalcamera.util
 
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -26,6 +27,14 @@ object TimeUtils {
     fun formatCsv(millis: Long?): String {
         return millis?.let { csvFormatter.format(Instant.ofEpochMilli(it)) } ?: ""
     }
+
+    fun parseCsv(value: String): Long? =
+        runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrNull()
+
+    /** The capture time encoded in a photo's file name, or null for other names. */
+    fun captureTimeOf(fileName: String): Long? = runCatching {
+        LocalDateTime.parse(fileName.substringBeforeLast('.'), fileFormatter).atZone(zone).toInstant().toEpochMilli()
+    }.getOrNull()
 
     fun parseDisplay(value: String): Long? {
         return try {

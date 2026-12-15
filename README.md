@@ -30,7 +30,10 @@ adb install -r LongIntervalCamera-release.apk
 - Pause, resume, and stop controls
 - Blackout mode
 - Detection of unfinished sessions after device reboot
-- Open, share, and delete saved images
+- Test shot to check framing and file size
+- Thumbnail view of saved photos, with sharing and deleting
+- Capture log with a missed-captures filter and CSV sharing
+- Japanese UI when the device language is Japanese, and English otherwise
 
 ## Requirements
 
@@ -41,14 +44,17 @@ Development and testing primarily target Pixel 6a.
 
 ## Usage
 
-1. Open the app.
-2. Set the capture start date/time, end date/time, and interval.
-3. Configure the save folder name, JPEG quality, minimum battery level, and minimum free space as needed.
-4. Tap `Start capture`.
-5. While capture is active, status is available from the notification.
-6. Use blackout mode when you want to reduce screen output.
+1. Open the app and tap `Check framing with a test shot`. Test shots are not saved.
+2. Choose when to start, the interval, and the duration. The estimated number of photos and storage appear as you type.
+3. Resolve any warnings in the device check.
+4. To change the save folder name, JPEG quality, minimum battery level, or minimum free space, open the advanced settings.
+5. Tap `Start capture`.
+6. During capture, the main screen shows the time to the next photo, progress, missed captures, and the latest photo. The notification also shows the status and lets you pause or resume.
+7. Use blackout mode when you want to reduce screen output. Press and hold the screen to close it.
 
-After capture, use `Open latest image` to open the latest JPEG directly. To work with any saved file, use `Open save folder`, then `Open`, `Share`, or `Delete` for each file.
+Tap `Photos` to see photos, newest first. Tap a photo to open it. To share or delete, tap `Select` or press and hold a photo. `Other sessions` opens earlier sessions.
+
+The app notifies you when a session finishes, stops because of an error, or is interrupted by a device restart.
 
 ### Capturing every few seconds
 
@@ -66,7 +72,7 @@ Captured images are stored under shared Pictures.
 Pictures/LongIntervalCamera/{session_id}/
 ```
 
-Each session folder contains JPEG images. The files are also visible from file manager apps such as Google Files. CSV logs are available from `Show log` inside the app.
+Each session folder contains JPEG images. The files are also visible from file manager apps such as Google Files. CSV logs are available from `Show log` inside the app, and `Share CSV` sends them to other apps.
 
 Image filename:
 

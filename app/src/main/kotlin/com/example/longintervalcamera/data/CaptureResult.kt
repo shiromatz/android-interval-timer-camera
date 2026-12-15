@@ -10,5 +10,8 @@ enum class CaptureResult {
     SESSION_COMPLETED,
     SESSION_STOPPED_BY_USER,
     SESSION_PAUSED,
-    DEVICE_REBOOTED_OPEN_APP_TO_RESUME
+    DEVICE_REBOOTED_OPEN_APP_TO_RESUME;
+
+    val isMissedCapture: Boolean
+        get() = this in SKIPPED_LOW_BATTERY..FAILED_SAVE
 }

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LongIntervalCamera</string>
-    <string name="app_subtitle">Long interval capture</string>
 
     <string-array name="interval_units">
         <item>hours</item>
@@ -9,12 +8,8 @@
         <item>seconds</item>
     </string-array>
 
-    <string name="section_settings">Settings</string>
-    <string name="section_status">Status</string>
-    <string name="section_actions">Actions</string>
     <string name="label_start_datetime">Start date/time</string>
     <string name="label_end_datetime">End date/time</string>
-    <string name="hint_interval">Interval</string>
     <string name="label_capture_interval">Capture interval</string>
     <string name="label_capture_interval_seconds">Capture interval (%1$d–%2$d)</string>
     <string name="label_jpeg_quality">JPEG quality</string>
@@ -22,15 +17,7 @@
     <string name="label_min_battery_percent">Minimum battery</string>
     <string name="label_min_free_space_gb">Minimum free space (GB)</string>
     <string name="label_blackout_mode">Blackout mode</string>
-    <string name="label_current_status">Current status</string>
     <string name="label_next_capture">Next capture</string>
-    <string name="label_captured_count">Captured images</string>
-    <string name="label_last_capture">Last capture</string>
-    <string name="label_last_result">Last result</string>
-    <string name="label_save_location">Save location</string>
-    <string name="label_battery">Battery</string>
-    <string name="label_free_space">Free space</string>
-    <string name="status_line">%1$s: %2$s</string>
 
     <string name="button_start_capture">Start capture</string>
     <string name="button_pause">Pause</string>
@@ -39,7 +26,6 @@
     <string name="button_blackout_display">Blackout display</string>
     <string name="button_show_log">Show log</string>
     <string name="button_open_latest_image">Open latest image</string>
-    <string name="button_open_save_folder">Open save folder</string>
     <string name="button_start">Start</string>
     <string name="button_cancel">Cancel</string>
     <string name="button_close">Close</string>
@@ -49,10 +35,9 @@
     <string name="permission_required">Camera and notification permissions are required.</string>
     <string name="start_session_title">Start capture session</string>
     <string name="start_session_message">Start: %1$s\nEnd: %2$s\nInterval: %3$s\nEstimated captures: %4$d\n\nA notification will be shown during capture. Device power-saving settings may delay captures.</string>
-    <string name="short_interval_notice">%2$s\n\nAllow about %1$s for images at 2 MB each. Actual sizes vary.\n\nFor steadier timing, use blackout mode and keep the screen on.</string>
+    <string name="short_interval_notice">%2$s\n\nAllow about %1$s for images at %3$s each. Actual sizes vary.\n\nFor steadier timing, use blackout mode and keep the screen on.</string>
     <string name="one_second_warning">Taking a photo every second can heat up the device and drain the battery faster. If the camera is still capturing or saving a photo when the next shot is due, the app skips that shot.</string>
     <string name="short_interval_warning">Short intervals can heat up the device and drain the battery faster.</string>
-    <string name="no_resumable_session">There is no unfinished session to resume.</string>
     <string name="stop_session_title">Stop capture session?</string>
     <string name="stop_session_message">Captured images and logs will remain after stopping.</string>
 
@@ -64,11 +49,8 @@
     <string name="validation_jpeg_quality">JPEG quality must be between 1 and 100.</string>
     <string name="validation_battery">Minimum battery must be between 0 and 100.</string>
     <string name="validation_free_space">Minimum free space must be 0 or greater.</string>
-    <string name="validation_title">Check settings</string>
 
     <string name="no_log">No log yet.</string>
-    <string name="no_save_location">No save location yet.</string>
-    <string name="no_openable_image">No image is available to open yet.</string>
     <string name="no_image_app">No app was found to open the image.</string>
     <string name="log_row_scheduled">Scheduled: %1$s</string>
     <string name="log_row_actual">Actual: %1$s</string>
@@ -104,18 +86,109 @@
     <string name="folder_path_copied">Path copied.</string>
     <string name="folder_refresh">Refresh</string>
     <string name="folder_file_count">%1$d files</string>
-    <string name="folder_no_files">No files yet.</string>
+    <string name="folder_no_files">No photos yet.</string>
     <string name="folder_open">Open</string>
     <string name="folder_share">Share</string>
     <string name="folder_delete">Delete</string>
     <string name="folder_no_file_app">No app was found to open this file.</string>
     <string name="folder_no_share_app">No app was found to share this file.</string>
-    <string name="folder_delete_title">Delete this file?</string>
+    <string name="folder_delete_title">Delete selected photos (%1$d)?</string>
     <string name="folder_deleted">Deleted.</string>
     <string name="folder_delete_failed">Could not delete.</string>
 
     <string name="notification_channel_description">LongIntervalCamera capture session status</string>
-    <string name="notification_no_session">No session configured</string>
     <string name="notification_status_text">Next capture: %1$s / Captured: %2$d</string>
     <string name="notification_title">LongIntervalCamera %1$s</string>
+
+    <string name="button_open_app_settings">Open app settings</string>
+    <!-- Outside Japanese, results intentionally keep the names used in the CSV log. -->
+    <string name="result_success">SUCCESS</string>
+    <string name="result_low_battery">SKIPPED_LOW_BATTERY</string>
+    <string name="result_low_storage">SKIPPED_LOW_STORAGE</string>
+    <string name="result_camera_failed">FAILED_CAMERA_INIT</string>
+    <string name="result_capture_failed">FAILED_CAPTURE</string>
+    <string name="result_save_failed">FAILED_SAVE</string>
+    <string name="result_completed">SESSION_COMPLETED</string>
+    <string name="result_stopped">SESSION_STOPPED_BY_USER</string>
+    <string name="result_paused">SESSION_PAUSED</string>
+    <string name="result_resumed">RESUMED</string>
+    <string name="result_rebooted">DEVICE_REBOOTED_OPEN_APP_TO_RESUME</string>
+    <string name="result_hint_low_battery">Charge the device. Capture continues once the battery is above the minimum.</string>
+    <string name="result_hint_storage">Free up storage, then check the minimum free space setting.</string>
+    <string name="result_hint_camera">Close other apps that use the camera. If this continues, restart the device.</string>
+    <string name="result_hint_rebooted">Open the app and resume the session.</string>
+    <string name="notification_alert_channel">Session endings and errors</string>
+    <string name="notification_alert_channel_description">Tells you when a session completes, fails, or is interrupted</string>
+    <string name="notification_captured_count">Captured: %1$d</string>
+    <string name="notification_completed_title">Capture session completed</string>
+    <string name="notification_error_title">Capture stopped with an error</string>
+    <string name="notification_interrupted_title">Capture was interrupted</string>
+
+    <string-array name="capture_periods">
+        <item>1 hour</item>
+        <item>1 day</item>
+        <item>1 week</item>
+        <item>30 days</item>
+        <item>Set end date/time</item>
+    </string-array>
+    <string name="new_session">New session</string>
+    <string name="label_start">Start</string>
+    <string name="start_now">Now</string>
+    <string name="start_later">Set date/time</string>
+    <string name="label_period">Duration</string>
+    <string name="estimate_summary">About %1$d photos, %2$s</string>
+    <string name="estimate_schedule">%1$s to %2$s\n%3$s</string>
+    <string name="estimate_unavailable">Check the date/time and interval</string>
+    <string name="device_check">Device check</string>
+    <string name="check_charging">Charging (%1$d%%)</string>
+    <string name="check_not_charging">Not charging (%1$d%%). Keep the device plugged in for long sessions.</string>
+    <string name="check_storage_ok">%1$s free</string>
+    <string name="check_storage_low">%1$s free. The session may run out of space.</string>
+    <string name="check_screen_off">Captures may be late once the screen turns off. Use blackout mode for short intervals.</string>
+    <string name="check_power_ok">Excluded from battery optimization</string>
+    <string name="check_power_limited">Battery optimization may delay or stop captures.</string>
+    <string name="details_show">Show advanced settings</string>
+    <string name="details_hide">Hide advanced settings</string>
+    <string name="folder_auto_hint">Automatic (start date/time)</string>
+    <string name="previous_session">Previous session</string>
+    <string name="previous_session_summary">%1$s, %2$d photos</string>
+    <string name="button_images">Photos</string>
+    <string name="button_end_session">End session</string>
+    <string name="active_until">Until %1$s</string>
+    <string name="active_paused_hint">Resume to continue from the next scheduled capture.</string>
+    <string name="active_count">%1$d of %2$d photos</string>
+    <string name="active_missed">Missed: %1$d</string>
+    <string name="active_latest">%1$s  %2$s</string>
+    <string name="active_device">Battery %1$d%% (%2$s), %3$s free</string>
+    <string name="active_power_limited">⚠ Battery optimization may delay captures.</string>
+    <string name="charging">charging</string>
+    <string name="not_charging">not charging</string>
+    <string name="countdown_due">Any moment now</string>
+    <string name="countdown_seconds">In %1$d s</string>
+    <string name="countdown_minutes">In %1$d min</string>
+    <string name="countdown_hours">In %1$d h %2$d min</string>
+    <string name="countdown_days">In %1$d d %2$d h</string>
+
+    <string name="button_test_shot">Check framing with a test shot</string>
+    <string name="test_shot_title">Test shot</string>
+    <string name="test_shot_taking">Taking a photo…</string>
+    <string name="test_shot_size">%1$s. This photo is not saved.</string>
+    <string name="test_shot_retake">Retake</string>
+    <string name="test_shot_done">Done</string>
+    <string name="estimate_basis_default">Size assumes %1$s per photo</string>
+    <string name="estimate_basis_measured">Size assumes %1$s per photo, from your test shot</string>
+    <string name="folder_select">Select</string>
+    <string name="folder_cancel_selection">Cancel selection</string>
+    <string name="folder_select_all">Select all</string>
+    <string name="folder_other_sessions">Other sessions</string>
+    <string name="folder_photo_count">Photos: %1$d</string>
+    <string name="folder_selected_count">Selected: %1$d</string>
+    <string name="folder_selected_photo">%1$s, selected</string>
+    <string name="folder_delete_message">This cannot be undone.</string>
+    <string name="share_failed">Could not share. Try selecting fewer photos.</string>
+    <string name="log_title">Capture log</string>
+    <string name="log_missed_only">Missed only</string>
+    <string name="log_share">Share CSV</string>
+    <string name="log_no_missed">No missed captures.</string>
+    <string name="blackout_close_action">Close blackout screen</string>
 </resources>

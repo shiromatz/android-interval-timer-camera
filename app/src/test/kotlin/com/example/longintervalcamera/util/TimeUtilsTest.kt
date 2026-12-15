@@ -33,4 +33,13 @@ class TimeUtilsTest {
 
         assertEquals(11L * 60L * 60L * 1000L, TimeUtils.defaultEndMillis(start))
     }
+
+    @Test
+    fun readsTimesBackFromFileNamesAndTheLog() {
+        val time = requireNotNull(TimeUtils.parseDisplay("2026-12-14 15:30")) + 17_042L
+        assertEquals(time, TimeUtils.captureTimeOf(TimeUtils.fileNameFor(time)))
+        assertEquals(time, TimeUtils.parseCsv(TimeUtils.formatCsv(time)))
+        assertEquals(null, TimeUtils.captureTimeOf("capture_log.csv"))
+        assertEquals(null, TimeUtils.parseCsv(""))
+    }
 }
