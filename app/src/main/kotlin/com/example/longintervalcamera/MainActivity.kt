@@ -7,6 +7,7 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -43,6 +44,7 @@ import com.example.longintervalcamera.scheduler.CaptureAlarmScheduler
 import com.example.longintervalcamera.service.CaptureForegroundService
 import com.example.longintervalcamera.storage.ImageStorageManager
 import com.example.longintervalcamera.storage.StoredFile
+import com.example.longintervalcamera.ui.SessionText
 import com.example.longintervalcamera.util.BatteryUtils
 import com.example.longintervalcamera.util.CaptureInterval
 import com.example.longintervalcamera.util.SessionMath
@@ -85,7 +87,8 @@ class MainActivity : android.app.Activity() {
     private lateinit var openFolderButton: Button
 
     private val handler = Handler(Looper.getMainLooper())
-    private var pendingStartAfterPermission = false
+    private val fieldErrors = mutableMapOf<EditText, TextView>()
+    private var pendingAction = PendingAction.NONE
     private val refreshRunnable = object : Runnable {
         override fun run() {
             refreshStatus()
@@ -100,6 +103,7 @@ class MainActivity : android.app.Activity() {
         logger = CaptureLogger(storageManager)
         setContentView(buildContent())
         initializeDefaults()
+        savedInstanceState?.let { restoreForm(it) }
         maybeShowBatteryGuidance()
         refreshStatus()
     }
@@ -121,14 +125,31 @@ class MainActivity : android.app.Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_PERMISSIONS && pendingStartAfterPermission) {
-            pendingStartAfterPermission = false
-            if (hasRequiredPermissions()) {
-                validateAndConfirmStart()
-            } else {
-                Toast.makeText(this, getString(R.string.permission_required), Toast.LENGTH_LONG).show()
-            }
+        if (requestCode != REQUEST_PERMISSIONS) return
+        val action = pendingAction
+        pendingAction = PendingAction.NONE
+        if (!hasRequiredPermissions()) {
+            showPermissionGuidance()
+            return
         }
+        when (action) {
+            PendingAction.START -> validateAndConfirmStart()
+            PendingAction.RESUME -> resumeSessionClicked()
+            PendingAction.NONE -> Unit
+        }
+    }
+
+    // Android stops showing its own prompt after repeated refusals, so offer the way out.
+    private fun showPermissionGuidance() {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.permission_required))
+            .setPositiveButton(getString(R.string.button_open_app_settings)) { _, _ ->
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+                )
+            }
+            .setNegativeButton(getString(R.string.button_cancel), null)
+            .show()
     }
 
     private fun buildContent(): View {
@@ -189,6 +210,7 @@ class MainActivity : android.app.Activity() {
         intervalLabel = label(getString(R.string.label_capture_interval))
         intervalColumn.addView(intervalLabel)
         intervalColumn.addView(intervalRow)
+        intervalColumn.addView(errorText(intervalEdit))
         intervalQualityRow.addView(intervalColumn)
         jpegQualityEdit = labeledEditColumn(intervalQualityRow, getString(R.string.label_jpeg_quality), InputType.TYPE_CLASS_NUMBER)
         root.addView(intervalQualityRow)
@@ -257,38 +279,62 @@ class MainActivity : android.app.Activity() {
         }
     }
 
-    private fun initializeDefaults() {
-        val existing = repository.getSession()
-        if (existing != null && existing.status.isUnfinished) {
-            startTimeEdit.setText(TimeUtils.formatDisplay(existing.startTimeMillis))
-            endTimeEdit.setText(TimeUtils.formatDisplay(existing.endTimeMillis))
-            val unit = CaptureInterval.fromMillis(existing.intervalMillis)
-            intervalEdit.setText((existing.intervalMillis / unit.unitMillis).toString())
-            intervalUnitSpinner.setSelection(unit.ordinal)
-            folderEdit.setText(existing.sessionId)
-            jpegQualityEdit.setText(existing.jpegQuality.toString())
-            minBatteryEdit.setText(existing.minBatteryPercent.toString())
-            minFreeSpaceEdit.setText(bytesToGbText(existing.minFreeSpaceBytes))
-            blackoutCheck.isChecked = existing.blackoutModeEnabled
-            return
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArray(KEY_FORM_TEXTS, formEdits().map { it.text.toString() }.toTypedArray())
+        outState.putInt(KEY_FORM_UNIT, intervalUnitSpinner.selectedItemPosition)
+        outState.putBoolean(KEY_FORM_BLACKOUT, blackoutCheck.isChecked)
+        outState.putInt(KEY_PENDING_ACTION, pendingAction.ordinal)
+    }
 
-        val start = TimeUtils.defaultStartMillis()
-        val end = TimeUtils.defaultEndMillis(start)
+    private fun restoreForm(state: Bundle) {
+        pendingAction = PendingAction.entries[state.getInt(KEY_PENDING_ACTION)]
+        val texts = state.getStringArray(KEY_FORM_TEXTS) ?: return
+        formEdits().zip(texts).forEach { (edit, text) -> edit.setText(text) }
+        intervalUnitSpinner.setSelection(state.getInt(KEY_FORM_UNIT))
+        blackoutCheck.isChecked = state.getBoolean(KEY_FORM_BLACKOUT)
+    }
+
+    private fun formEdits() = listOf(
+        startTimeEdit,
+        endTimeEdit,
+        intervalEdit,
+        folderEdit,
+        jpegQualityEdit,
+        minBatteryEdit,
+        minFreeSpaceEdit
+    )
+
+    private fun initializeDefaults() {
+        val previous = repository.getSession()
+        val start: Long
+        val end: Long
+        if (previous != null && previous.status.isUnfinished) {
+            start = previous.startTimeMillis
+            end = previous.endTimeMillis
+        } else {
+            start = TimeUtils.defaultStartMillis()
+            end = TimeUtils.defaultEndMillis(start)
+        }
         startTimeEdit.setText(TimeUtils.formatDisplay(start))
         endTimeEdit.setText(TimeUtils.formatDisplay(end))
-        intervalEdit.setText("1")
-        intervalUnitSpinner.setSelection(CaptureInterval.HOURS.ordinal)
-        folderEdit.setText(TimeUtils.sessionIdFor(start))
-        jpegQualityEdit.setText("90")
-        minBatteryEdit.setText("10")
-        minFreeSpaceEdit.setText("1")
-        blackoutCheck.isChecked = true
+        val intervalMillis = previous?.intervalMillis?.takeIf { it > 0L } ?: CaptureInterval.HOURS.unitMillis
+        val unit = CaptureInterval.fromMillis(intervalMillis)
+        intervalEdit.setText((intervalMillis / unit.unitMillis).toString())
+        intervalUnitSpinner.setSelection(unit.ordinal)
+        // Left blank, the folder is named after the start time, so each session gets its own.
+        folderEdit.setText(if (previous?.status?.isUnfinished == true) previous.sessionId else "")
+        jpegQualityEdit.setText((previous?.jpegQuality ?: 90).toString())
+        minBatteryEdit.setText((previous?.minBatteryPercent ?: 10).toString())
+        minFreeSpaceEdit.setText(
+            bytesToGbText(previous?.minFreeSpaceBytes ?: SessionRepository.DEFAULT_MIN_FREE_SPACE_BYTES)
+        )
+        blackoutCheck.isChecked = previous?.blackoutModeEnabled ?: true
     }
 
     private fun startSessionClicked() {
         if (!hasRequiredPermissions()) {
-            pendingStartAfterPermission = true
+            pendingAction = PendingAction.START
             requestPermissions(requiredPermissions(), REQUEST_PERMISSIONS)
             return
         }
@@ -349,7 +395,7 @@ class MainActivity : android.app.Activity() {
             return
         }
         if (!hasRequiredPermissions()) {
-            pendingStartAfterPermission = false
+            pendingAction = PendingAction.RESUME
             requestPermissions(requiredPermissions(), REQUEST_PERMISSIONS)
             return
         }
@@ -373,6 +419,7 @@ class MainActivity : android.app.Activity() {
     }
 
     private fun buildSessionConfigFromForm(): SessionConfig? {
+        clearFieldErrors()
         val start = TimeUtils.parseDisplay(startTimeEdit.text.toString())
         val end = TimeUtils.parseDisplay(endTimeEdit.text.toString())
         val jpegQuality = jpegQualityEdit.text.toString().toIntOrNull()
@@ -380,15 +427,15 @@ class MainActivity : android.app.Activity() {
         val minFreeSpaceGb = minFreeSpaceEdit.text.toString().toDoubleOrNull()
 
         if (start == null || end == null) {
-            showValidationError(getString(R.string.validation_datetime_format))
+            showFieldError(if (start == null) startTimeEdit else endTimeEdit, getString(R.string.validation_datetime_format))
             return null
         }
         if (end < start) {
-            showValidationError(getString(R.string.validation_end_after_start))
+            showFieldError(endTimeEdit, getString(R.string.validation_end_after_start))
             return null
         }
         if (end < System.currentTimeMillis()) {
-            showValidationError(getString(R.string.validation_end_future))
+            showFieldError(endTimeEdit, getString(R.string.validation_end_future))
             return null
         }
         val intervalMillis = readIntervalMillis(end)
@@ -399,19 +446,19 @@ class MainActivity : android.app.Activity() {
             } else {
                 getString(R.string.validation_interval_positive)
             }
-            showValidationError(message)
+            showFieldError(intervalEdit, message)
             return null
         }
         if (jpegQuality == null || jpegQuality !in 1..100) {
-            showValidationError(getString(R.string.validation_jpeg_quality))
+            showFieldError(jpegQualityEdit, getString(R.string.validation_jpeg_quality))
             return null
         }
         if (minBattery == null || minBattery !in 0..100) {
-            showValidationError(getString(R.string.validation_battery))
+            showFieldError(minBatteryEdit, getString(R.string.validation_battery))
             return null
         }
         if (minFreeSpaceGb == null || minFreeSpaceGb < 0.0) {
-            showValidationError(getString(R.string.validation_free_space))
+            showFieldError(minFreeSpaceEdit, getString(R.string.validation_free_space))
             return null
         }
 
@@ -441,11 +488,11 @@ class MainActivity : android.app.Activity() {
         val config = recoverStaleRunningSession(repository.getSession())
         val status = config?.status ?: SessionStatus.NOT_CONFIGURED
         val showSeconds = config != null && CaptureInterval.isShort(config.intervalMillis)
-        statusText.text = statusLineText(R.string.label_current_status, statusLabel(status))
+        statusText.text = statusLineText(R.string.label_current_status, SessionText.status(this, status))
         nextCaptureText.text = statusLineText(R.string.label_next_capture, TimeUtils.formatDisplay(config?.nextCaptureTimeMillis, showSeconds))
         countText.text = statusLineText(R.string.label_captured_count, (config?.capturedCount ?: 0).toString())
         lastCaptureText.text = statusLineText(R.string.label_last_capture, TimeUtils.formatDisplay(config?.lastCaptureTimeMillis, showSeconds))
-        lastResultText.text = statusLineText(R.string.label_last_result, config?.lastResult ?: "-")
+        lastResultText.text = statusLineText(R.string.label_last_result, SessionText.result(this, config?.lastResult))
         pathText.text = statusLineText(R.string.label_save_location, config?.saveDirectory ?: "-")
         batteryText.text = statusLineText(R.string.label_battery, "${BatteryUtils.batteryPercent(this)}%")
         val base = config?.saveDirectory?.let { File(it) } ?: storageManager.baseDirectory()
@@ -601,20 +648,9 @@ class MainActivity : android.app.Activity() {
         }
     }
 
-    private fun currentSaveDirectory(): File? {
-        val typedFolder = sanitizeFolderName(folderEdit.text.toString())
-        if (typedFolder.isNotBlank()) {
-            return File(storageManager.baseDirectory(), typedFolder)
-        }
-
-        val savedPath = repository.getSession()?.saveDirectory?.takeIf { it.isNotBlank() }
-        if (savedPath != null) {
-            return File(savedPath)
-        }
-
-        val start = TimeUtils.parseDisplay(startTimeEdit.text.toString()) ?: return null
-        return File(storageManager.baseDirectory(), TimeUtils.sessionIdFor(start))
-    }
+    // Always the recorded session, not the form, which may already describe the next one.
+    private fun currentSaveDirectory(): File? =
+        repository.getSession()?.let { storageManager.sessionDirectory(it) }
 
     private fun latestImageFile(): StoredFile? {
         return currentSaveDirectory()?.let { storageManager.latestImageFile(it) }
@@ -624,19 +660,12 @@ class MainActivity : android.app.Activity() {
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                updateButtonStates(repository.getSession())
+                clearFieldErrors()
+                updateFolderHint()
             }
             override fun afterTextChanged(s: Editable?) = Unit
         }
-        listOf(
-            startTimeEdit,
-            endTimeEdit,
-            intervalEdit,
-            folderEdit,
-            jpegQualityEdit,
-            minBatteryEdit,
-            minFreeSpaceEdit
-        ).forEach { it.addTextChangedListener(watcher) }
+        formEdits().forEach { it.addTextChangedListener(watcher) }
 
         intervalUnitSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -646,7 +675,7 @@ class MainActivity : android.app.Activity() {
                 } else {
                     getString(R.string.label_capture_interval)
                 }
-                updateButtonStates(repository.getSession())
+                clearFieldErrors()
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
@@ -656,9 +685,8 @@ class MainActivity : android.app.Activity() {
     private fun updateButtonStates(config: SessionConfig?) {
         val status = config?.status ?: SessionStatus.NOT_CONFIGURED
         val hasSession = config != null
-        val canStart = isSessionFormValid() && status !in ACTIVE_STATUSES
 
-        setButtonEnabled(startButton, canStart)
+        setButtonEnabled(startButton, status !in ACTIVE_STATUSES)
         setButtonEnabled(pauseButton, status == SessionStatus.WAITING || status == SessionStatus.RUNNING)
         setButtonEnabled(resumeButton, status == SessionStatus.PAUSED)
         setButtonEnabled(stopButton, status == SessionStatus.WAITING || status == SessionStatus.RUNNING || status == SessionStatus.PAUSED)
@@ -676,30 +704,11 @@ class MainActivity : android.app.Activity() {
         button.alpha = if (enabled) 1.0f else 0.42f
     }
 
-    private fun isSessionFormValid(): Boolean {
-        val start = TimeUtils.parseDisplay(startTimeEdit.text.toString())
-        val end = TimeUtils.parseDisplay(endTimeEdit.text.toString())
-        val jpegQuality = jpegQualityEdit.text.toString().toIntOrNull()
-        val minBattery = minBatteryEdit.text.toString().toIntOrNull()
-        val minFreeSpaceGb = minFreeSpaceEdit.text.toString().toDoubleOrNull()
-        return start != null &&
-            end != null &&
-            end >= start &&
-            end >= System.currentTimeMillis() &&
-            readIntervalMillis(end) != null &&
-            jpegQuality != null &&
-            jpegQuality in 1..100 &&
-            minBattery != null &&
-            minBattery in 0..100 &&
-            minFreeSpaceGb != null &&
-            minFreeSpaceGb >= 0.0
-    }
-
     private fun logRowView(index: Int, columns: List<String>): View {
         val fileName = columns[4].substringAfterLast('/').ifBlank { "-" }
         val error = listOf(columns[7], columns[8]).filter { it.isNotBlank() }.joinToString(": ")
         val body = buildString {
-            appendLine("${index}. ${columns[3]}")
+            appendLine("${index}. ${SessionText.result(this@MainActivity, columns[3])}")
             appendLine(getString(R.string.log_row_scheduled, columns[1]))
             appendLine(getString(R.string.log_row_actual, columns[2]))
             appendLine(getString(R.string.log_row_image, fileName))
@@ -806,13 +815,14 @@ class MainActivity : android.app.Activity() {
             setSingleLine(true)
             applyCompactEditStyle()
             parent.addView(this)
+            parent.addView(errorText(this))
         }
     }
 
     private fun horizontalRow(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.TOP
         }
     }
 
@@ -840,6 +850,7 @@ class MainActivity : android.app.Activity() {
             applyCompactEditStyle()
         }
         column.addView(edit)
+        column.addView(errorText(edit))
         parent.addView(column)
         return edit
     }
@@ -943,12 +954,25 @@ class MainActivity : android.app.Activity() {
         }
     }
 
-    private fun showValidationError(message: String) {
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.validation_title))
-            .setMessage(message)
-            .setPositiveButton(getString(R.string.button_ok), null)
-            .show()
+    private fun showFieldError(field: EditText, message: String) {
+        val error = fieldErrors.getValue(field)
+        error.text = message
+        error.visibility = View.VISIBLE
+        error.requestRectangleOnScreen(Rect(0, 0, error.width, error.height))
+        error.announceForAccessibility(message)
+    }
+
+    private fun clearFieldErrors() = fieldErrors.values.forEach { it.visibility = View.GONE }
+
+    private fun updateFolderHint() {
+        folderEdit.hint = TimeUtils.parseDisplay(startTimeEdit.text.toString())?.let { TimeUtils.sessionIdFor(it) }
+    }
+
+    private fun errorText(field: EditText): TextView = TextView(this).apply {
+        textSize = 12f
+        setTextColor(getColor(R.color.danger))
+        visibility = View.GONE
+        fieldErrors[field] = this
     }
 
     private fun sanitizeFolderName(value: String): String {
@@ -981,21 +1005,15 @@ class MainActivity : android.app.Activity() {
         }
     }
 
-    private fun statusLabel(status: SessionStatus): String {
-        return when (status) {
-            SessionStatus.NOT_CONFIGURED -> getString(R.string.status_not_configured)
-            SessionStatus.WAITING -> getString(R.string.status_waiting)
-            SessionStatus.RUNNING -> getString(R.string.status_running)
-            SessionStatus.PAUSED -> getString(R.string.status_paused)
-            SessionStatus.COMPLETED -> getString(R.string.status_completed)
-            SessionStatus.ERROR -> getString(R.string.status_error)
-            SessionStatus.STOPPED -> getString(R.string.status_stopped)
-        }
-    }
-
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private enum class PendingAction { NONE, START, RESUME }
+
     companion object {
+        private const val KEY_FORM_TEXTS = "form_texts"
+        private const val KEY_FORM_UNIT = "form_unit"
+        private const val KEY_FORM_BLACKOUT = "form_blackout"
+        private const val KEY_PENDING_ACTION = "pending_action"
         private const val REQUEST_PERMISSIONS = 9001
         private const val REFRESH_INTERVAL_MILLIS = 3_000L
         private const val STALE_RUNNING_TIMEOUT_MILLIS = 3L * 60L * 1000L

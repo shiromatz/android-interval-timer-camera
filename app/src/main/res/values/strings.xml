@@ -64,7 +64,6 @@
     <string name="validation_jpeg_quality">JPEG quality must be between 1 and 100.</string>
     <string name="validation_battery">Minimum battery must be between 0 and 100.</string>
     <string name="validation_free_space">Minimum free space must be 0 or greater.</string>
-    <string name="validation_title">Check settings</string>
 
     <string name="no_log">No log yet.</string>
     <string name="no_save_location">No save location yet.</string>
@@ -115,7 +114,30 @@
     <string name="folder_delete_failed">Could not delete.</string>
 
     <string name="notification_channel_description">LongIntervalCamera capture session status</string>
-    <string name="notification_no_session">No session configured</string>
     <string name="notification_status_text">Next capture: %1$s / Captured: %2$d</string>
     <string name="notification_title">LongIntervalCamera %1$s</string>
+
+    <string name="button_open_app_settings">Open app settings</string>
+    <!-- Outside Japanese, results intentionally keep the names used in the CSV log. -->
+    <string name="result_success">SUCCESS</string>
+    <string name="result_low_battery">SKIPPED_LOW_BATTERY</string>
+    <string name="result_low_storage">SKIPPED_LOW_STORAGE</string>
+    <string name="result_camera_failed">FAILED_CAMERA_INIT</string>
+    <string name="result_capture_failed">FAILED_CAPTURE</string>
+    <string name="result_save_failed">FAILED_SAVE</string>
+    <string name="result_completed">SESSION_COMPLETED</string>
+    <string name="result_stopped">SESSION_STOPPED_BY_USER</string>
+    <string name="result_paused">SESSION_PAUSED</string>
+    <string name="result_resumed">RESUMED</string>
+    <string name="result_rebooted">DEVICE_REBOOTED_OPEN_APP_TO_RESUME</string>
+    <string name="result_hint_low_battery">Charge the device. Capture continues once the battery is above the minimum.</string>
+    <string name="result_hint_storage">Free up storage, then check the minimum free space setting.</string>
+    <string name="result_hint_camera">Close other apps that use the camera. If this continues, restart the device.</string>
+    <string name="result_hint_rebooted">Open the app and resume the session.</string>
+    <string name="notification_alert_channel">Session endings and errors</string>
+    <string name="notification_alert_channel_description">Tells you when a session completes, fails, or is interrupted</string>
+    <string name="notification_captured_count">Captured: %1$d</string>
+    <string name="notification_completed_title">Capture session completed</string>
+    <string name="notification_error_title">Capture stopped with an error</string>
+    <string name="notification_interrupted_title">Capture was interrupted</string>
 </resources>

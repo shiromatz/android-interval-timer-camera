@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
+import com.example.longintervalcamera.ui.SessionText
 import com.example.longintervalcamera.util.CaptureInterval
 import com.example.longintervalcamera.util.TimeUtils
 
@@ -99,11 +100,11 @@ class BlackoutActivity : android.app.Activity() {
             val showSeconds = CaptureInterval.isShort(session.intervalMillis)
             getString(
                 R.string.blackout_status_details,
-                statusLabel(session.status),
+                SessionText.status(this, session.status),
                 TimeUtils.formatDisplay(session.nextCaptureTimeMillis, showSeconds),
                 session.capturedCount,
                 TimeUtils.formatDisplay(session.lastCaptureTimeMillis, showSeconds),
-                session.lastResult ?: "-"
+                SessionText.result(this, session.lastResult)
             )
         } else {
             getString(R.string.blackout_capturing)
@@ -150,18 +151,6 @@ class BlackoutActivity : android.app.Activity() {
             }
         )
         finish()
-    }
-
-    private fun statusLabel(status: SessionStatus): String {
-        return when (status) {
-            SessionStatus.NOT_CONFIGURED -> getString(R.string.status_not_configured)
-            SessionStatus.WAITING -> getString(R.string.status_waiting)
-            SessionStatus.RUNNING -> getString(R.string.status_running)
-            SessionStatus.PAUSED -> getString(R.string.status_paused)
-            SessionStatus.COMPLETED -> getString(R.string.status_completed)
-            SessionStatus.ERROR -> getString(R.string.status_error)
-            SessionStatus.STOPPED -> getString(R.string.status_stopped)
-        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

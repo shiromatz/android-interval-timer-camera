@@ -64,7 +64,6 @@
     <string name="validation_jpeg_quality">JPEG品質は1から100で指定してください。</string>
     <string name="validation_battery">最低バッテリー残量は0から100で指定してください。</string>
     <string name="validation_free_space">最低空き容量は0以上で指定してください。</string>
-    <string name="validation_title">設定を確認してください</string>
 
     <string name="no_log">ログはまだありません。</string>
     <string name="no_save_location">保存先はまだありません。</string>
@@ -114,7 +113,29 @@
     <string name="folder_delete_failed">削除できませんでした。</string>
 
     <string name="notification_channel_description">LongIntervalCamera capture session status</string>
-    <string name="notification_no_session">セッション未設定</string>
     <string name="notification_status_text">次回撮影: %1$s / 撮影済み: %2$d枚</string>
     <string name="notification_title">LongIntervalCamera %1$s</string>
+
+    <string name="button_open_app_settings">アプリの設定を開く</string>
+    <string name="result_success">成功</string>
+    <string name="result_low_battery">電池不足のため見送り</string>
+    <string name="result_low_storage">空き容量不足のため停止</string>
+    <string name="result_camera_failed">カメラを起動できませんでした</string>
+    <string name="result_capture_failed">撮影できませんでした</string>
+    <string name="result_save_failed">画像を保存できませんでした</string>
+    <string name="result_completed">撮影期間が終了</string>
+    <string name="result_stopped">手動で停止</string>
+    <string name="result_paused">一時停止</string>
+    <string name="result_resumed">再開</string>
+    <string name="result_rebooted">端末の再起動により中断</string>
+    <string name="result_hint_low_battery">充電してください。残量が下限以上になると撮影を続けます。</string>
+    <string name="result_hint_storage">空き容量を増やし、最低空き容量の設定を確認してください。</string>
+    <string name="result_hint_camera">カメラを使う他のアプリを閉じてください。続く場合は端末を再起動してください。</string>
+    <string name="result_hint_rebooted">アプリを開いて撮影を再開してください。</string>
+    <string name="notification_alert_channel">撮影の完了とエラー</string>
+    <string name="notification_alert_channel_description">撮影の完了、エラー停止、中断をお知らせします</string>
+    <string name="notification_captured_count">撮影済み: %1$d枚</string>
+    <string name="notification_completed_title">撮影が完了しました</string>
+    <string name="notification_error_title">撮影がエラーで停止しました</string>
+    <string name="notification_interrupted_title">撮影が中断しています</string>
 </resources>

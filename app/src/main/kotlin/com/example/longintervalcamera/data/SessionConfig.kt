@@ -17,4 +17,8 @@ data class SessionConfig(
     val lastResult: String?,
     val runningStartedTimeMillis: Long? = null,
     val consecutiveCameraFailures: Int = 0
-)
+) {
+    companion object {
+        const val RESULT_RESUMED = "RESUMED"
+    }
+}

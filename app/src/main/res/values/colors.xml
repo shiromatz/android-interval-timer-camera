@@ -2,4 +2,5 @@
 <resources>
     <color name="accent">#2563EB</color>
     <color name="black">#000000</color>
+    <color name="danger">#B91C1C</color>
 </resources>

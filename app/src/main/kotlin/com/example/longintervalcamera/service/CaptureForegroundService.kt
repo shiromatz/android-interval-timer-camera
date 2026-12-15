@@ -1,9 +1,5 @@
 package com.example.longintervalcamera.service
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -12,8 +8,6 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
-import com.example.longintervalcamera.MainActivity
-import com.example.longintervalcamera.R
 import com.example.longintervalcamera.camera.CameraCaptureOutcome
 import com.example.longintervalcamera.camera.CameraCaptureManager
 import com.example.longintervalcamera.data.CaptureResult
@@ -21,6 +15,7 @@ import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
 import com.example.longintervalcamera.logging.CaptureLogger
+import com.example.longintervalcamera.notification.SessionNotifier
 import com.example.longintervalcamera.scheduler.CaptureAlarmReceiver
 import com.example.longintervalcamera.scheduler.CaptureAlarmScheduler
 import com.example.longintervalcamera.storage.ImageStorageManager
@@ -48,6 +43,7 @@ class CaptureForegroundService : Service() {
     private lateinit var storageManager: ImageStorageManager
     private lateinit var logger: CaptureLogger
     private lateinit var cameraCaptureManager: CameraCaptureManager
+    private lateinit var notifier: SessionNotifier
     private var captureJob: Job? = null
 
     override fun onCreate() {
@@ -57,7 +53,7 @@ class CaptureForegroundService : Service() {
         storageManager = ImageStorageManager(this)
         logger = CaptureLogger(storageManager)
         cameraCaptureManager = CameraCaptureManager(this)
-        createNotificationChannel()
+        notifier = SessionNotifier(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -70,6 +66,7 @@ class CaptureForegroundService : Service() {
             return START_NOT_STICKY
         }
         startForegroundSafely(current)
+        if (action == ACTION_START || action == ACTION_RESUME) notifier.clearAlert()
 
         when (action) {
             ACTION_START -> handleStart(current)
@@ -125,11 +122,11 @@ class CaptureForegroundService : Service() {
             status = SessionStatus.WAITING,
             nextCaptureTimeMillis = next,
             runningStartedTimeMillis = null,
-            lastResult = "RESUMED"
+            lastResult = SessionConfig.RESULT_RESUMED
         )
         repository.saveSession(updated)
         queueCapture(updated, slotAt(next))
-        updateNotification(updated)
+        notifier.updateOngoing(updated)
     }
 
     private fun cancelPending() {
@@ -157,7 +154,7 @@ class CaptureForegroundService : Service() {
             lastResult = CaptureResult.SESSION_PAUSED.name
         )
         repository.saveSession(updated)
-        updateNotification(updated)
+        notifier.updateOngoing(updated)
         stopForeground(STOP_FOREGROUND_DETACH)
         stopSelf()
     }
@@ -181,7 +178,6 @@ class CaptureForegroundService : Service() {
             lastResult = CaptureResult.SESSION_STOPPED_BY_USER.name
         )
         repository.saveSession(updated)
-        updateNotification(updated)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -238,7 +234,7 @@ class CaptureForegroundService : Service() {
             runningStartedTimeMillis = now
         )
         repository.saveSession(runningConfig)
-        updateNotification(runningConfig)
+        notifier.updateOngoing(runningConfig)
 
         val sessionDirectory = storageManager.sessionDirectory(runningConfig)
         val batteryPercent = BatteryUtils.batteryPercent(this)
@@ -280,10 +276,7 @@ class CaptureForegroundService : Service() {
                 runningStartedTimeMillis = null,
                 lastResult = CaptureResult.SKIPPED_LOW_STORAGE.name
             )
-            repository.saveSession(updated)
-            cancelPending()
-            updateNotification(updated)
-            stopSelf()
+            finishWithAlert(updated)
             return
         }
 
@@ -344,10 +337,7 @@ class CaptureForegroundService : Service() {
                 nextCaptureTimeMillis = null,
                 runningStartedTimeMillis = null
             )
-            repository.saveSession(stopped)
-            cancelPending()
-            updateNotification(stopped)
-            stopSelf()
+            finishWithAlert(stopped)
             return
         }
 
@@ -373,7 +363,7 @@ class CaptureForegroundService : Service() {
         )
         repository.saveSession(updated)
         queueCapture(updated, next)
-        updateNotification(updated)
+        notifier.updateOngoing(updated)
     }
 
     private fun completeSession(config: SessionConfig, actualTimeMillis: Long) {
@@ -393,110 +383,29 @@ class CaptureForegroundService : Service() {
             runningStartedTimeMillis = null,
             lastResult = CaptureResult.SESSION_COMPLETED.name
         )
-        repository.saveSession(updated)
-        updateNotification(updated)
+        finishWithAlert(updated)
+    }
+
+    private fun finishWithAlert(config: SessionConfig) {
+        repository.saveSession(config)
+        cancelPending()
         stopForeground(STOP_FOREGROUND_REMOVE)
+        notifier.showEnding(config)
         stopSelf()
     }
 
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.app_name),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = getString(R.string.notification_channel_description)
-            setShowBadge(false)
-        }
-        notificationManager().createNotificationChannel(channel)
-    }
-
-    private fun startForegroundSafely(config: SessionConfig?) {
-        val notification = buildNotification(config)
+    private fun startForegroundSafely(config: SessionConfig) {
+        val notification = notifier.ongoing(config)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             startForeground(
-                NOTIFICATION_ID,
+                SessionNotifier.ONGOING_ID,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
             )
         } else {
-            startForeground(NOTIFICATION_ID, notification)
+            startForeground(SessionNotifier.ONGOING_ID, notification)
         }
     }
-
-    private fun updateNotification(config: SessionConfig?) {
-        notificationManager().notify(NOTIFICATION_ID, buildNotification(config))
-    }
-
-    private fun buildNotification(config: SessionConfig?): Notification {
-        val status = config?.status ?: SessionStatus.NOT_CONFIGURED
-        val text = if (config == null) {
-            getString(R.string.notification_no_session)
-        } else {
-            getString(
-                R.string.notification_status_text,
-                TimeUtils.formatDisplay(config.nextCaptureTimeMillis, CaptureInterval.isShort(config.intervalMillis)),
-                config.capturedCount
-            )
-        }
-
-        return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_camera)
-            .setContentTitle(getString(R.string.notification_title, statusLabel(status)))
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setOngoing(status == SessionStatus.WAITING || status == SessionStatus.RUNNING)
-            .setContentIntent(activityPendingIntent())
-            .addAction(
-                Notification.Action.Builder(
-                    R.drawable.ic_pause,
-                    getString(R.string.button_pause),
-                    servicePendingIntent(ACTION_PAUSE, REQUEST_PAUSE)
-                ).build()
-            )
-            .addAction(
-                Notification.Action.Builder(
-                    R.drawable.ic_stop,
-                    getString(R.string.button_stop),
-                    servicePendingIntent(ACTION_STOP, REQUEST_STOP)
-                ).build()
-            )
-            .build()
-    }
-
-    private fun statusLabel(status: SessionStatus): String {
-        return when (status) {
-            SessionStatus.NOT_CONFIGURED -> getString(R.string.status_not_configured)
-            SessionStatus.WAITING -> getString(R.string.status_waiting)
-            SessionStatus.RUNNING -> getString(R.string.status_running)
-            SessionStatus.PAUSED -> getString(R.string.status_paused)
-            SessionStatus.COMPLETED -> getString(R.string.status_completed)
-            SessionStatus.ERROR -> getString(R.string.status_error)
-            SessionStatus.STOPPED -> getString(R.string.status_stopped)
-        }
-    }
-
-    private fun activityPendingIntent(): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java)
-        return PendingIntent.getActivity(
-            this,
-            REQUEST_OPEN_APP,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun servicePendingIntent(action: String, requestCode: Int): PendingIntent {
-        val intent = Intent(this, CaptureForegroundService::class.java).apply { this.action = action }
-        return PendingIntent.getService(
-            this,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun notificationManager(): NotificationManager = getSystemService(NotificationManager::class.java)
 
     private fun acquireCaptureWakeLock(): PowerManager.WakeLock {
         val powerManager = getSystemService(PowerManager::class.java)
@@ -512,11 +421,6 @@ class CaptureForegroundService : Service() {
         const val ACTION_RESUME = "com.example.longintervalcamera.action.RESUME"
         const val ACTION_STOP = "com.example.longintervalcamera.action.STOP"
 
-        private const val CHANNEL_ID = "capture_session"
-        private const val NOTIFICATION_ID = 40_001
-        private const val REQUEST_OPEN_APP = 40_010
-        private const val REQUEST_PAUSE = 40_011
-        private const val REQUEST_STOP = 40_012
         private const val MAX_CAMERA_FAILURES = 3
         private const val CAPTURE_WAKE_LOCK_TIMEOUT_MILLIS = 3L * 60L * 1000L
         private const val CAPTURE_TIMEOUT_MILLIS = 120L * 1000L
