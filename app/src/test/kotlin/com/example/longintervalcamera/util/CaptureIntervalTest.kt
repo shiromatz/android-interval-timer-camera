@@ -31,7 +31,8 @@ class CaptureIntervalTest {
         val seconds = CaptureInterval.SECONDS
         assertNull(seconds.toMillis(0, debug = true))
         assertEquals(1_000L, seconds.toMillis(1, debug = true))
-        assertNull(seconds.toMillis(CaptureInterval.RELEASE_MIN_SECONDS - 1))
+        assertNull(seconds.toMillis(4))
+        assertEquals(5_000L, seconds.toMillis(5))
         assertEquals(10_000L, seconds.toMillis(10))
         assertEquals(59_000L, seconds.toMillis(59))
         assertNull(seconds.toMillis(60))

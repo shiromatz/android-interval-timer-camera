@@ -191,18 +191,32 @@ class CaptureForegroundService : Service() {
         return Slot(wallTime, SystemClock.elapsedRealtime() + remaining)
     }
 
-    private fun queueCapture(config: SessionConfig, slot: Slot) {
-        val wait = slot.elapsedTime - SystemClock.elapsedRealtime()
-        // An alarm can wake us for a distant start. Never keep the CPU awake for that wait.
-        if (wait > 0 && (!CaptureInterval.isShort(config.intervalMillis) || wait > 60_000L)) {
-            scheduler.schedule(slot.wallTime)
+    private fun queueCapture(config: SessionConfig, target: Slot) {
+        val short = CaptureInterval.isShort(config.intervalMillis)
+        if (!short && target.elapsedTime > SystemClock.elapsedRealtime()) {
+            scheduler.schedule(target.wallTime)
             return
         }
         captureJob = serviceScope.launch {
+            // An inexact alarm can miss several short slots even with the screen on.
+            // During a distant start wait, follow device time without holding a wake lock.
+            var slot = target
+            val minute = CaptureInterval.MINUTES.unitMillis
+            while (short && slot.elapsedTime - SystemClock.elapsedRealtime() > minute) {
+                delay((slot.wallTime - TimeUtils.nowMillis() - minute).coerceAtMost(minute))
+                slot = slotAt(target.wallTime)
+            }
             val wakeLock = acquireCaptureWakeLock()
             try {
                 delay(slot.elapsedTime - SystemClock.elapsedRealtime())
-                if (repository.getSession() == config) performCapture(config, slot)
+                if (repository.getSession() != config) return@launch
+                // After a late start or a long sleep, skip expired slots rather than
+                // taking a catch-up shot immediately before the next scheduled one.
+                if (short && SystemClock.elapsedRealtime() - slot.elapsedTime >= config.intervalMillis) {
+                    scheduleAfterAttempt(config, slot)
+                } else {
+                    performCapture(config, slot)
+                }
             } finally {
                 if (wakeLock.isHeld) wakeLock.release()
             }

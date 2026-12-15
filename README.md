@@ -52,7 +52,7 @@ After capture, use `Open latest image` to open the latest JPEG directly. To work
 
 ### Capturing every few seconds
 
-Select `seconds` and enter 10–59 in a release build. Debug builds accept 1–59 for performance testing. Start and end times still use whole minutes. If saving a photo runs past the next scheduled shot, the app skips that shot.
+Select `seconds` and enter 5–59 in a release build. Debug builds accept 1–59 for performance testing. Start and end times still use whole minutes. If saving a photo runs past the next scheduled shot, the app skips that shot.
 
 Use blackout mode to keep the screen on at low brightness. Timing may vary when the screen is off. Short intervals keep the camera active, which can increase heat and battery use. At 10-second intervals, one hour includes up to 361 photos, or about 722 MB at 2 MB per JPEG. Actual file sizes vary.
 

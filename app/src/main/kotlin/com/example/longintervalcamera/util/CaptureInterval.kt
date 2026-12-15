@@ -13,7 +13,7 @@ enum class CaptureInterval(val unitMillis: Long) {
     }
 
     companion object {
-        const val RELEASE_MIN_SECONDS = 10L
+        const val RELEASE_MIN_SECONDS = 5L
 
         fun minimumSeconds(debug: Boolean): Long = if (debug) 1L else RELEASE_MIN_SECONDS
 
