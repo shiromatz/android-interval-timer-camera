@@ -6,7 +6,6 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.os.Build
@@ -71,7 +70,6 @@ class MainActivity : android.app.Activity() {
     private lateinit var intervalLabel: TextView
     private lateinit var intervalEdit: EditText
     private lateinit var intervalUnitSpinner: Spinner
-    private val debugBuild: Boolean get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     private lateinit var folderEdit: EditText
     private lateinit var jpegQualityEdit: EditText
     private lateinit var minBatteryEdit: EditText
@@ -319,7 +317,12 @@ class MainActivity : android.app.Activity() {
             } else {
                 formatBytes(estimatedBytes)
             }
-            summary + "\n\n" + getString(R.string.short_interval_notice, size)
+            val warning = if (config.intervalMillis == CaptureInterval.SECONDS.unitMillis) {
+                R.string.one_second_warning
+            } else {
+                R.string.short_interval_warning
+            }
+            summary + "\n\n" + getString(R.string.short_interval_notice, size, getString(warning))
         } else {
             summary
         }
@@ -391,7 +394,8 @@ class MainActivity : android.app.Activity() {
         val intervalMillis = readIntervalMillis(end)
         if (intervalMillis == null) {
             val message = if (intervalUnitSpinner.selectedItemPosition == CaptureInterval.SECONDS.ordinal) {
-                getString(R.string.validation_interval_seconds, CaptureInterval.minimumSeconds(debugBuild))
+                val range = CaptureInterval.secondsRange
+                getString(R.string.validation_interval_seconds, range.first, range.last)
             } else {
                 getString(R.string.validation_interval_positive)
             }
@@ -637,7 +641,8 @@ class MainActivity : android.app.Activity() {
         intervalUnitSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 intervalLabel.text = if (position == CaptureInterval.SECONDS.ordinal) {
-                    getString(R.string.label_capture_interval_seconds, CaptureInterval.minimumSeconds(debugBuild))
+                    val range = CaptureInterval.secondsRange
+                    getString(R.string.label_capture_interval_seconds, range.first, range.last)
                 } else {
                     getString(R.string.label_capture_interval)
                 }
@@ -952,7 +957,7 @@ class MainActivity : android.app.Activity() {
 
     private fun readIntervalMillis(endMillis: Long): Long? {
         val unit = CaptureInterval.entries.getOrNull(intervalUnitSpinner.selectedItemPosition) ?: return null
-        val millis = unit.toMillis(intervalEdit.text.toString().toLongOrNull(), debugBuild) ?: return null
+        val millis = unit.toMillis(intervalEdit.text.toString().toLongOrNull()) ?: return null
         return millis.takeIf { endMillis <= Long.MAX_VALUE - it }
     }
 

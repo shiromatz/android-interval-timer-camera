@@ -6,16 +6,14 @@ enum class CaptureInterval(val unitMillis: Long) {
     MINUTES(60_000L),
     SECONDS(1_000L);
 
-    fun toMillis(value: Long?, debug: Boolean = false): Long? {
+    fun toMillis(value: Long?): Long? {
         if (value == null || value <= 0L || value > Long.MAX_VALUE / unitMillis) return null
-        if (this == SECONDS && value !in minimumSeconds(debug)..59L) return null
+        if (this == SECONDS && value !in secondsRange) return null
         return value * unitMillis
     }
 
     companion object {
-        const val RELEASE_MIN_SECONDS = 5L
-
-        fun minimumSeconds(debug: Boolean): Long = if (debug) 1L else RELEASE_MIN_SECONDS
+        val secondsRange = 1L..59L
 
         fun isShort(millis: Long): Boolean = millis in 1L until MINUTES.unitMillis
 

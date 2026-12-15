@@ -10,6 +10,7 @@ class CaptureIntervalTest {
     @Test
     fun restoresSecondsAndExistingUnits() {
         for ((millis, unit) in listOf(
+            1_000L to CaptureInterval.SECONDS,
             30_000L to CaptureInterval.SECONDS,
             60_000L to CaptureInterval.MINUTES,
             3_600_000L to CaptureInterval.HOURS
@@ -27,14 +28,12 @@ class CaptureIntervalTest {
     }
 
     @Test
-    fun secondsEnforceTheSupportedRangeAndAllowDebugMeasurements() {
+    fun secondsAcceptOneThroughFiftyNine() {
         val seconds = CaptureInterval.SECONDS
-        assertNull(seconds.toMillis(0, debug = true))
-        assertEquals(1_000L, seconds.toMillis(1, debug = true))
-        assertNull(seconds.toMillis(4))
-        assertEquals(5_000L, seconds.toMillis(5))
-        assertEquals(10_000L, seconds.toMillis(10))
-        assertEquals(59_000L, seconds.toMillis(59))
+        assertNull(seconds.toMillis(0))
+        for (value in 1L..59L) {
+            assertEquals(value * 1_000L, seconds.toMillis(value))
+        }
         assertNull(seconds.toMillis(60))
         assertNull(CaptureInterval.HOURS.toMillis(Long.MAX_VALUE))
     }

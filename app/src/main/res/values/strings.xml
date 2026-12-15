@@ -16,7 +16,7 @@
     <string name="label_end_datetime">End date/time</string>
     <string name="hint_interval">Interval</string>
     <string name="label_capture_interval">Capture interval</string>
-    <string name="label_capture_interval_seconds">Capture interval (%1$d–59)</string>
+    <string name="label_capture_interval_seconds">Capture interval (%1$d–%2$d)</string>
     <string name="label_jpeg_quality">JPEG quality</string>
     <string name="label_save_folder_name">Save folder name</string>
     <string name="label_min_battery_percent">Minimum battery</string>
@@ -49,7 +49,9 @@
     <string name="permission_required">Camera and notification permissions are required.</string>
     <string name="start_session_title">Start capture session</string>
     <string name="start_session_message">Start: %1$s\nEnd: %2$s\nInterval: %3$s\nEstimated captures: %4$d\n\nA notification will be shown during capture. Device power-saving settings may delay captures.</string>
-    <string name="short_interval_notice">Allow about %1$s for images at 2 MB each. Actual sizes vary.\n\nShort intervals can heat up the device and drain the battery faster. For steadier timing, use blackout mode and keep the screen on.</string>
+    <string name="short_interval_notice">%2$s\n\nAllow about %1$s for images at 2 MB each. Actual sizes vary.\n\nFor steadier timing, use blackout mode and keep the screen on.</string>
+    <string name="one_second_warning">Taking a photo every second can heat up the device and drain the battery faster. If the camera is still capturing or saving a photo when the next shot is due, the app skips that shot.</string>
+    <string name="short_interval_warning">Short intervals can heat up the device and drain the battery faster.</string>
     <string name="no_resumable_session">There is no unfinished session to resume.</string>
     <string name="stop_session_title">Stop capture session?</string>
     <string name="stop_session_message">Captured images and logs will remain after stopping.</string>
@@ -58,7 +60,7 @@
     <string name="validation_end_after_start">End date/time must be after start date/time.</string>
     <string name="validation_end_future">End date/time must be in the future.</string>
     <string name="validation_interval_positive">Enter a whole number of 1 or more for the capture interval.</string>
-    <string name="validation_interval_seconds">Enter an interval of %1$d–59 seconds. For longer intervals, select minutes or hours.</string>
+    <string name="validation_interval_seconds">Enter the interval in seconds (%1$d–%2$d). For longer intervals, select minutes or hours.</string>
     <string name="validation_jpeg_quality">JPEG quality must be between 1 and 100.</string>
     <string name="validation_battery">Minimum battery must be between 0 and 100.</string>
     <string name="validation_free_space">Minimum free space must be 0 or greater.</string>
