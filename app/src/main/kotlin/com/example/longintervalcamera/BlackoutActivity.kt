@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
+import com.example.longintervalcamera.util.CaptureInterval
 import com.example.longintervalcamera.util.TimeUtils
 
 class BlackoutActivity : android.app.Activity() {
@@ -95,12 +96,13 @@ class BlackoutActivity : android.app.Activity() {
         statusText.text = if (session == null) {
             if (isVisible) getString(R.string.status_not_configured) else ""
         } else if (isVisible) {
+            val showSeconds = CaptureInterval.isShort(session.intervalMillis)
             getString(
                 R.string.blackout_status_details,
                 statusLabel(session.status),
-                TimeUtils.formatDisplay(session.nextCaptureTimeMillis),
+                TimeUtils.formatDisplay(session.nextCaptureTimeMillis, showSeconds),
                 session.capturedCount,
-                TimeUtils.formatDisplay(session.lastCaptureTimeMillis),
+                TimeUtils.formatDisplay(session.lastCaptureTimeMillis, showSeconds),
                 session.lastResult ?: "-"
             )
         } else {

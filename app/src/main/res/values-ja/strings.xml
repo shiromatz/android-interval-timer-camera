@@ -6,6 +6,7 @@
     <string-array name="interval_units">
         <item>時間</item>
         <item>分</item>
+        <item>秒</item>
     </string-array>
 
     <string name="section_settings">設定</string>
@@ -15,6 +16,7 @@
     <string name="label_end_datetime">撮影終了日時</string>
     <string name="hint_interval">間隔</string>
     <string name="label_capture_interval">撮影間隔</string>
+    <string name="label_capture_interval_seconds">撮影間隔（%1$d〜%2$d）</string>
     <string name="label_jpeg_quality">JPEG品質</string>
     <string name="label_save_folder_name">保存先フォルダ名</string>
     <string name="label_min_battery_percent">最低バッテリー残量</string>
@@ -47,6 +49,9 @@
     <string name="permission_required">カメラと通知の権限が必要です。</string>
     <string name="start_session_title">撮影セッションを開始します</string>
     <string name="start_session_message">開始: %1$s\n終了: %2$s\n間隔: %3$s\n推定撮影枚数: %4$d枚\n\n撮影中は通知が表示されます。端末の省電力設定により撮影時刻が遅れる場合があります。</string>
+    <string name="short_interval_notice">%2$s\n\n画像の保存には約%1$sの空き容量が必要です（1枚2 MBで試算）。実際の容量は写真によって変わります。\n\n間隔を安定させるには、画面暗転モードを使い、画面を消さずに撮影してください。</string>
+    <string name="one_second_warning">1秒間隔で撮影すると、端末が熱くなり、電池の消耗が早まることがあります。撮影や保存が間に合わない場合は、次の撮影をスキップします。</string>
+    <string name="short_interval_warning">撮影間隔が短いと、端末が熱くなり、電池の消耗が早まることがあります。</string>
     <string name="no_resumable_session">再開できる未完了セッションがありません。</string>
     <string name="stop_session_title">撮影セッションを停止しますか？</string>
     <string name="stop_session_message">停止後も撮影済み画像とログは保存されます。</string>
@@ -54,7 +59,8 @@
     <string name="validation_datetime_format">日時は yyyy-MM-dd HH:mm 形式で指定してください。</string>
     <string name="validation_end_after_start">終了日時は開始日時以降にしてください。</string>
     <string name="validation_end_future">終了日時は現在より後にしてください。</string>
-    <string name="validation_interval_positive">撮影間隔は1以上にしてください。</string>
+    <string name="validation_interval_positive">撮影間隔には1以上の有効な数値を入力してください。</string>
+    <string name="validation_interval_seconds">撮影間隔は%1$d〜%2$d秒で指定してください。1分以上の場合は「分」か「時間」を選んでください。</string>
     <string name="validation_jpeg_quality">JPEG品質は1から100で指定してください。</string>
     <string name="validation_battery">最低バッテリー残量は0から100で指定してください。</string>
     <string name="validation_free_space">最低空き容量は0以上で指定してください。</string>
@@ -75,6 +81,9 @@
 
     <string name="interval_hours">%1$d時間</string>
     <string name="interval_minutes">%1$d分</string>
+    <plurals name="interval_seconds">
+        <item quantity="other">%1$d秒</item>
+    </plurals>
 
     <string name="status_not_configured">未設定</string>
     <string name="status_waiting">待機中</string>

@@ -44,6 +44,7 @@ import com.example.longintervalcamera.service.CaptureForegroundService
 import com.example.longintervalcamera.storage.ImageStorageManager
 import com.example.longintervalcamera.storage.StoredFile
 import com.example.longintervalcamera.util.BatteryUtils
+import com.example.longintervalcamera.util.CaptureInterval
 import com.example.longintervalcamera.util.SessionMath
 import com.example.longintervalcamera.util.StorageUtils
 import com.example.longintervalcamera.util.TimeUtils
@@ -66,6 +67,7 @@ class MainActivity : android.app.Activity() {
     private lateinit var storageText: TextView
     private lateinit var startTimeEdit: EditText
     private lateinit var endTimeEdit: EditText
+    private lateinit var intervalLabel: TextView
     private lateinit var intervalEdit: EditText
     private lateinit var intervalUnitSpinner: Spinner
     private lateinit var folderEdit: EditText
@@ -156,7 +158,7 @@ class MainActivity : android.app.Activity() {
         endTimeEdit.setOnClickListener { pickDateTime(endTimeEdit) }
 
         val intervalQualityRow = horizontalRow()
-        val intervalColumn = fieldColumn(marginEnd = true)
+        val intervalColumn = fieldColumn(marginEnd = true, weight = 1.35f)
         val intervalRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -178,13 +180,14 @@ class MainActivity : android.app.Activity() {
             }
             minimumHeight = 0
             dropDownWidth = dp(148)
-            layoutParams = LinearLayout.LayoutParams(dp(126), dp(40)).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
                 setMargins(dp(6), 0, 0, 0)
             }
         }
         intervalRow.addView(intervalEdit)
         intervalRow.addView(intervalUnitSpinner)
-        intervalColumn.addView(label(getString(R.string.label_capture_interval)))
+        intervalLabel = label(getString(R.string.label_capture_interval))
+        intervalColumn.addView(intervalLabel)
         intervalColumn.addView(intervalRow)
         intervalQualityRow.addView(intervalColumn)
         jpegQualityEdit = labeledEditColumn(intervalQualityRow, getString(R.string.label_jpeg_quality), InputType.TYPE_CLASS_NUMBER)
@@ -259,8 +262,9 @@ class MainActivity : android.app.Activity() {
         if (existing != null && existing.status.isUnfinished) {
             startTimeEdit.setText(TimeUtils.formatDisplay(existing.startTimeMillis))
             endTimeEdit.setText(TimeUtils.formatDisplay(existing.endTimeMillis))
-            intervalEdit.setText(defaultIntervalValue(existing.intervalMillis).first)
-            intervalUnitSpinner.setSelection(defaultIntervalValue(existing.intervalMillis).second)
+            val unit = CaptureInterval.fromMillis(existing.intervalMillis)
+            intervalEdit.setText((existing.intervalMillis / unit.unitMillis).toString())
+            intervalUnitSpinner.setSelection(unit.ordinal)
             folderEdit.setText(existing.sessionId)
             jpegQualityEdit.setText(existing.jpegQuality.toString())
             minBatteryEdit.setText(existing.minBatteryPercent.toString())
@@ -274,7 +278,7 @@ class MainActivity : android.app.Activity() {
         startTimeEdit.setText(TimeUtils.formatDisplay(start))
         endTimeEdit.setText(TimeUtils.formatDisplay(end))
         intervalEdit.setText("1")
-        intervalUnitSpinner.setSelection(0)
+        intervalUnitSpinner.setSelection(CaptureInterval.HOURS.ordinal)
         folderEdit.setText(TimeUtils.sessionIdFor(start))
         jpegQualityEdit.setText("90")
         minBatteryEdit.setText("10")
@@ -299,17 +303,33 @@ class MainActivity : android.app.Activity() {
             config.intervalMillis
         )
 
+        val summary = getString(
+            R.string.start_session_message,
+            TimeUtils.formatDisplay(config.startTimeMillis),
+            TimeUtils.formatDisplay(config.endTimeMillis),
+            formatInterval(config.intervalMillis),
+            estimate
+        )
+        val message = if (CaptureInterval.isShort(config.intervalMillis)) {
+            val estimatedBytes = estimate * 2_000_000L
+            val size = if (estimatedBytes < 1_000_000_000L) {
+                "%d MB".format(estimatedBytes / 1_000_000L)
+            } else {
+                formatBytes(estimatedBytes)
+            }
+            val warning = if (config.intervalMillis == CaptureInterval.SECONDS.unitMillis) {
+                R.string.one_second_warning
+            } else {
+                R.string.short_interval_warning
+            }
+            summary + "\n\n" + getString(R.string.short_interval_notice, size, getString(warning))
+        } else {
+            summary
+        }
+
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.start_session_title))
-            .setMessage(
-                getString(
-                    R.string.start_session_message,
-                    TimeUtils.formatDisplay(config.startTimeMillis),
-                    TimeUtils.formatDisplay(config.endTimeMillis),
-                    formatInterval(config.intervalMillis),
-                    estimate
-                )
-            )
+            .setMessage(message)
             .setPositiveButton(getString(R.string.button_start)) { _, _ ->
                 repository.saveSession(config)
                 CaptureForegroundService.start(this)
@@ -355,7 +375,6 @@ class MainActivity : android.app.Activity() {
     private fun buildSessionConfigFromForm(): SessionConfig? {
         val start = TimeUtils.parseDisplay(startTimeEdit.text.toString())
         val end = TimeUtils.parseDisplay(endTimeEdit.text.toString())
-        val intervalValue = intervalEdit.text.toString().toLongOrNull()
         val jpegQuality = jpegQualityEdit.text.toString().toIntOrNull()
         val minBattery = minBatteryEdit.text.toString().toIntOrNull()
         val minFreeSpaceGb = minFreeSpaceEdit.text.toString().toDoubleOrNull()
@@ -372,8 +391,15 @@ class MainActivity : android.app.Activity() {
             showValidationError(getString(R.string.validation_end_future))
             return null
         }
-        if (intervalValue == null || intervalValue <= 0L) {
-            showValidationError(getString(R.string.validation_interval_positive))
+        val intervalMillis = readIntervalMillis(end)
+        if (intervalMillis == null) {
+            val message = if (intervalUnitSpinner.selectedItemPosition == CaptureInterval.SECONDS.ordinal) {
+                val range = CaptureInterval.secondsRange
+                getString(R.string.validation_interval_seconds, range.first, range.last)
+            } else {
+                getString(R.string.validation_interval_positive)
+            }
+            showValidationError(message)
             return null
         }
         if (jpegQuality == null || jpegQuality !in 1..100) {
@@ -389,11 +415,6 @@ class MainActivity : android.app.Activity() {
             return null
         }
 
-        val intervalMillis = intervalValue * if (intervalUnitSpinner.selectedItemPosition == 0) {
-            60L * 60L * 1000L
-        } else {
-            60L * 1000L
-        }
         val sessionId = sanitizeFolderName(folderEdit.text.toString()).ifBlank { TimeUtils.sessionIdFor(start) }
         val saveDirectory = File(storageManager.baseDirectory(), sessionId).absolutePath
 
@@ -419,10 +440,11 @@ class MainActivity : android.app.Activity() {
     private fun refreshStatus() {
         val config = recoverStaleRunningSession(repository.getSession())
         val status = config?.status ?: SessionStatus.NOT_CONFIGURED
+        val showSeconds = config != null && CaptureInterval.isShort(config.intervalMillis)
         statusText.text = statusLineText(R.string.label_current_status, statusLabel(status))
-        nextCaptureText.text = statusLineText(R.string.label_next_capture, TimeUtils.formatDisplay(config?.nextCaptureTimeMillis))
+        nextCaptureText.text = statusLineText(R.string.label_next_capture, TimeUtils.formatDisplay(config?.nextCaptureTimeMillis, showSeconds))
         countText.text = statusLineText(R.string.label_captured_count, (config?.capturedCount ?: 0).toString())
-        lastCaptureText.text = statusLineText(R.string.label_last_capture, TimeUtils.formatDisplay(config?.lastCaptureTimeMillis))
+        lastCaptureText.text = statusLineText(R.string.label_last_capture, TimeUtils.formatDisplay(config?.lastCaptureTimeMillis, showSeconds))
         lastResultText.text = statusLineText(R.string.label_last_result, config?.lastResult ?: "-")
         pathText.text = statusLineText(R.string.label_save_location, config?.saveDirectory ?: "-")
         batteryText.text = statusLineText(R.string.label_battery, "${BatteryUtils.batteryPercent(this)}%")
@@ -476,17 +498,23 @@ class MainActivity : android.app.Activity() {
                 CaptureAlarmScheduler(this).cancel()
             }
         } else {
-            val waiting = config.copy(
-                status = SessionStatus.WAITING,
+            val canResume = !CaptureInterval.isShort(config.intervalMillis) || hasRequiredPermissions()
+            config.copy(
+                status = if (canResume) SessionStatus.WAITING else SessionStatus.PAUSED,
                 nextCaptureTimeMillis = next,
                 runningStartedTimeMillis = null,
                 lastResult = CaptureResult.FAILED_CAPTURE.name
             )
-            CaptureAlarmScheduler(this).schedule(next)
-            waiting
         }
 
         repository.saveSession(recovered)
+        if (recovered.status == SessionStatus.WAITING) {
+            if (CaptureInterval.isShort(recovered.intervalMillis)) {
+                CaptureForegroundService.start(this)
+            } else {
+                CaptureAlarmScheduler(this).schedule(next)
+            }
+        }
         return recovered
     }
 
@@ -612,6 +640,12 @@ class MainActivity : android.app.Activity() {
 
         intervalUnitSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                intervalLabel.text = if (position == CaptureInterval.SECONDS.ordinal) {
+                    val range = CaptureInterval.secondsRange
+                    getString(R.string.label_capture_interval_seconds, range.first, range.last)
+                } else {
+                    getString(R.string.label_capture_interval)
+                }
                 updateButtonStates(repository.getSession())
             }
 
@@ -630,8 +664,11 @@ class MainActivity : android.app.Activity() {
         setButtonEnabled(stopButton, status == SessionStatus.WAITING || status == SessionStatus.RUNNING || status == SessionStatus.PAUSED)
         setButtonEnabled(blackoutButton, status == SessionStatus.WAITING || status == SessionStatus.RUNNING)
         setButtonEnabled(logButton, hasSession)
-        setButtonEnabled(latestImageButton, latestImageFile() != null)
-        setButtonEnabled(openFolderButton, currentSaveDirectory() != null)
+        val directory = currentSaveDirectory()
+        val hasCaptured = config != null && status in ACTIVE_STATUSES &&
+            config.capturedCount > 0 && directory?.absolutePath == config.saveDirectory
+        setButtonEnabled(latestImageButton, hasCaptured || directory?.let { storageManager.latestImageFile(it) } != null)
+        setButtonEnabled(openFolderButton, directory != null)
     }
 
     private fun setButtonEnabled(button: Button, enabled: Boolean) {
@@ -642,7 +679,6 @@ class MainActivity : android.app.Activity() {
     private fun isSessionFormValid(): Boolean {
         val start = TimeUtils.parseDisplay(startTimeEdit.text.toString())
         val end = TimeUtils.parseDisplay(endTimeEdit.text.toString())
-        val intervalValue = intervalEdit.text.toString().toLongOrNull()
         val jpegQuality = jpegQualityEdit.text.toString().toIntOrNull()
         val minBattery = minBatteryEdit.text.toString().toIntOrNull()
         val minFreeSpaceGb = minFreeSpaceEdit.text.toString().toDoubleOrNull()
@@ -650,8 +686,7 @@ class MainActivity : android.app.Activity() {
             end != null &&
             end >= start &&
             end >= System.currentTimeMillis() &&
-            intervalValue != null &&
-            intervalValue > 0L &&
+            readIntervalMillis(end) != null &&
             jpegQuality != null &&
             jpegQuality in 1..100 &&
             minBattery != null &&
@@ -920,14 +955,10 @@ class MainActivity : android.app.Activity() {
         return value.trim().replace(Regex("""[\\/:*?"<>|]"""), "_")
     }
 
-    private fun defaultIntervalValue(intervalMillis: Long): Pair<String, Int> {
-        val hour = 60L * 60L * 1000L
-        val minute = 60L * 1000L
-        return if (intervalMillis % hour == 0L) {
-            (intervalMillis / hour).toString() to 0
-        } else {
-            (intervalMillis / minute).coerceAtLeast(1L).toString() to 1
-        }
+    private fun readIntervalMillis(endMillis: Long): Long? {
+        val unit = CaptureInterval.entries.getOrNull(intervalUnitSpinner.selectedItemPosition) ?: return null
+        val millis = unit.toMillis(intervalEdit.text.toString().toLongOrNull()) ?: return null
+        return millis.takeIf { endMillis <= Long.MAX_VALUE - it }
     }
 
     private fun bytesToGbText(bytes: Long): String {
@@ -941,12 +972,12 @@ class MainActivity : android.app.Activity() {
     }
 
     private fun formatInterval(intervalMillis: Long): String {
-        val hour = 60L * 60L * 1000L
-        val minute = 60L * 1000L
-        return if (intervalMillis % hour == 0L) {
-            getString(R.string.interval_hours, intervalMillis / hour)
-        } else {
-            getString(R.string.interval_minutes, intervalMillis / minute)
+        val unit = CaptureInterval.fromMillis(intervalMillis)
+        val amount = intervalMillis / unit.unitMillis
+        return when (unit) {
+            CaptureInterval.HOURS -> getString(R.string.interval_hours, amount)
+            CaptureInterval.MINUTES -> getString(R.string.interval_minutes, amount)
+            CaptureInterval.SECONDS -> resources.getQuantityString(R.plurals.interval_seconds, amount.toInt(), amount)
         }
     }
 

@@ -11,8 +11,26 @@ object SessionMath {
         intervalMillis: Long,
         nowMillis: Long
     ): Long {
+        if (previousScheduledMillis > Long.MAX_VALUE - intervalMillis) return Long.MAX_VALUE
         return firstSlotAfter(previousScheduledMillis + intervalMillis, intervalMillis, nowMillis)
     }
+
+    // Keep the cadence on the elapsed clock. Only the displayed and persisted
+    // deadline is translated back to local device time after each attempt.
+    fun nextShortSlot(
+        previous: Slot,
+        intervalMillis: Long,
+        elapsedNow: Long,
+        wallNow: Long
+    ): Slot {
+        val elapsed = nextScheduledAfter(previous.elapsedTime, intervalMillis, elapsedNow)
+        val planned = previous.wallTime + (elapsed - previous.elapsedTime)
+        val projected = wallNow + (elapsed - elapsedNow)
+        // Ignore millisecond sampling jitter so a slot exactly at the end is retained.
+        return Slot(if (kotlin.math.abs(projected - planned) >= 1_000L) projected else planned, elapsed)
+    }
+
+    data class Slot(val wallTime: Long, val elapsedTime: Long)
 
     fun firstSlotAfter(baseMillis: Long, intervalMillis: Long, nowMillis: Long): Long {
         if (intervalMillis <= 0L) return baseMillis
