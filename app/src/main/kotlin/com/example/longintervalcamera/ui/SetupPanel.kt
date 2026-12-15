@@ -43,6 +43,7 @@ import java.time.ZoneId
 class SetupPanel(
     private val activity: Activity,
     private val storageManager: ImageStorageManager,
+    onTestShot: () -> Unit,
     onShowImages: () -> Unit,
     onShowLog: () -> Unit
 ) {
@@ -50,6 +51,10 @@ class SetupPanel(
 
     private val fieldErrors = mutableMapOf<View, TextView>()
     private var updating = false
+
+    // Size of the last test shot, valid for the JPEG quality it was taken with.
+    private var measuredBytes = 0L
+    private var measuredQuality = 0
 
     private val previousCard = activity.card()
     private val previousTitle = activity.text(bold = true)
@@ -104,6 +109,8 @@ class SetupPanel(
         )
         view.addSpaced(previousCard)
         view.addSpaced(activity.heading(activity.getString(R.string.new_session)))
+
+        view.addSpaced(activity.secondaryButton(activity.getString(R.string.button_test_shot), onTestShot), top = 8)
 
         view.addSpaced(label(R.string.label_start), top = 8)
         view.addView(RadioGroup(activity).apply {
@@ -189,6 +196,8 @@ class SetupPanel(
         state.putInt(KEY_PERIOD, periodSpinner.selectedItemPosition)
         state.putInt(KEY_UNIT, intervalUnitSpinner.selectedItemPosition)
         state.putBoolean(KEY_BLACKOUT, blackoutCheck.isChecked)
+        state.putLong(KEY_MEASURED_BYTES, measuredBytes)
+        state.putInt(KEY_MEASURED_QUALITY, measuredQuality)
         state.putBoolean(KEY_DETAILS, details.visibility == View.VISIBLE)
     }
 
@@ -200,6 +209,8 @@ class SetupPanel(
             periodSpinner.setSelection(state.getInt(KEY_PERIOD))
             intervalUnitSpinner.setSelection(state.getInt(KEY_UNIT))
             blackoutCheck.isChecked = state.getBoolean(KEY_BLACKOUT)
+            measuredBytes = state.getLong(KEY_MEASURED_BYTES)
+            measuredQuality = state.getInt(KEY_MEASURED_QUALITY)
             showDetails(state.getBoolean(KEY_DETAILS))
         }
     }
@@ -248,7 +259,7 @@ class SetupPanel(
                 activity.getString(R.string.validation_interval_positive)
             }
         )
-        val jpegQuality = jpegQualityEdit.text.toString().toIntOrNull()?.takeIf { it in 1..100 }
+        val quality = jpegQuality
             ?: return fail(jpegQualityEdit, activity.getString(R.string.validation_jpeg_quality))
         val minBattery = minBatteryEdit.text.toString().toIntOrNull()?.takeIf { it in 0..100 }
             ?: return fail(minBatteryEdit, activity.getString(R.string.validation_battery))
@@ -263,7 +274,7 @@ class SetupPanel(
             endTimeMillis = end,
             intervalMillis = interval,
             saveDirectory = File(storageManager.baseDirectory(), sessionId).absolutePath,
-            jpegQuality = jpegQuality,
+            jpegQuality = quality,
             minBatteryPercent = minBattery,
             minFreeSpaceBytes = minFreeSpace,
             blackoutModeEnabled = blackoutCheck.isChecked,
@@ -275,7 +286,19 @@ class SetupPanel(
         )
     }
 
-    fun estimatedBytes(captures: Long): Long = captures * BYTES_PER_IMAGE
+    val jpegQuality: Int?
+        get() = jpegQualityEdit.text.toString().toIntOrNull()?.takeIf { it in 1..100 }
+
+    val bytesPerImage: Long
+        get() = if (isMeasured()) measuredBytes else DEFAULT_BYTES_PER_IMAGE
+
+    fun onTestShotTaken(bytes: Long) {
+        measuredBytes = bytes
+        measuredQuality = jpegQuality ?: 0
+        refreshSummary()
+    }
+
+    private fun isMeasured() = measuredBytes > 0L && measuredQuality == jpegQuality
 
     private fun refreshSummary() {
         val now = TimeUtils.nowMillis()
@@ -287,7 +310,7 @@ class SetupPanel(
         } else {
             null
         }
-        val bytes = captures?.let { estimatedBytes(it) } ?: 0L
+        val bytes = (captures ?: 0L) * bytesPerImage
         estimateText.updateText(
             if (captures == null) {
                 activity.getString(R.string.estimate_unavailable)
@@ -299,7 +322,11 @@ class SetupPanel(
             activity.getString(
                 R.string.estimate_schedule,
                 TimeUtils.formatDisplay(start),
-                TimeUtils.formatDisplay(end)
+                TimeUtils.formatDisplay(end),
+                activity.getString(
+                    if (isMeasured()) R.string.estimate_basis_measured else R.string.estimate_basis_default,
+                    Formats.bytes(bytesPerImage)
+                )
             )
         )
 
@@ -492,7 +519,7 @@ class SetupPanel(
     }
 
     companion object {
-        private const val BYTES_PER_IMAGE = 2_000_000L
+        private const val DEFAULT_BYTES_PER_IMAGE = 2_000_000L
         private const val DOZE_SAFE_INTERVAL_MILLIS = 10L * 60L * 1000L
         private const val KEY_TEXTS = "form_texts"
         private const val KEY_START_LATER = "form_start_later"
@@ -500,5 +527,7 @@ class SetupPanel(
         private const val KEY_UNIT = "form_unit"
         private const val KEY_BLACKOUT = "form_blackout"
         private const val KEY_DETAILS = "form_details"
+        private const val KEY_MEASURED_BYTES = "measured_bytes"
+        private const val KEY_MEASURED_QUALITY = "measured_quality"
     }
 }

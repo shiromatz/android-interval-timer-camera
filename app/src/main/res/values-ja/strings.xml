@@ -35,7 +35,7 @@
     <string name="permission_required">カメラと通知の権限が必要です。</string>
     <string name="start_session_title">撮影セッションを開始します</string>
     <string name="start_session_message">開始: %1$s\n終了: %2$s\n間隔: %3$s\n推定撮影枚数: %4$d枚\n\n撮影中は通知が表示されます。端末の省電力設定により撮影時刻が遅れる場合があります。</string>
-    <string name="short_interval_notice">%2$s\n\n画像の保存には約%1$sの空き容量が必要です（1枚2 MBで試算）。実際の容量は写真によって変わります。\n\n間隔を安定させるには、画面暗転モードを使い、画面を消さずに撮影してください。</string>
+    <string name="short_interval_notice">%2$s\n\n画像の保存には約%1$sの空き容量が必要です（1枚%3$sで試算）。実際の容量は写真によって変わります。\n\n間隔を安定させるには、画面暗転モードを使い、画面を消さずに撮影してください。</string>
     <string name="one_second_warning">1秒間隔で撮影すると、端末が熱くなり、電池の消耗が早まることがあります。撮影や保存が間に合わない場合は、次の撮影をスキップします。</string>
     <string name="short_interval_warning">撮影間隔が短いと、端末が熱くなり、電池の消耗が早まることがあります。</string>
     <string name="stop_session_title">撮影セッションを停止しますか？</string>
@@ -85,13 +85,13 @@
     <string name="folder_path_copied">パスをコピーしました。</string>
     <string name="folder_refresh">更新</string>
     <string name="folder_file_count">%1$d ファイル</string>
-    <string name="folder_no_files">ファイルはまだありません。</string>
+    <string name="folder_no_files">画像はまだありません。</string>
     <string name="folder_open">開く</string>
     <string name="folder_share">共有</string>
     <string name="folder_delete">削除</string>
     <string name="folder_no_file_app">このファイルを開けるアプリが見つかりません。</string>
     <string name="folder_no_share_app">共有できるアプリが見つかりません。</string>
-    <string name="folder_delete_title">ファイルを削除しますか？</string>
+    <string name="folder_delete_title">選択した%1$d枚を削除しますか？</string>
     <string name="folder_deleted">削除しました。</string>
     <string name="folder_delete_failed">削除できませんでした。</string>
 
@@ -135,7 +135,7 @@
     <string name="start_later">日時を指定</string>
     <string name="label_period">撮影期間</string>
     <string name="estimate_summary">約%1$d枚・約%2$s</string>
-    <string name="estimate_schedule">%1$s 〜 %2$s\n容量は1枚2 MBで計算</string>
+    <string name="estimate_schedule">%1$s 〜 %2$s\n%3$s</string>
     <string name="estimate_unavailable">日時と撮影間隔を確認してください</string>
     <string name="device_check">端末の確認</string>
     <string name="check_charging">充電中（%1$d%%）</string>
@@ -166,4 +166,27 @@
     <string name="countdown_minutes">あと%1$d分</string>
     <string name="countdown_hours">あと%1$d時間%2$d分</string>
     <string name="countdown_days">あと%1$d日%2$d時間</string>
+
+    <string name="button_test_shot">試し撮りで構図を確認</string>
+    <string name="test_shot_title">試し撮り</string>
+    <string name="test_shot_taking">撮影しています…</string>
+    <string name="test_shot_size">%1$s。この画像は保存されません。</string>
+    <string name="test_shot_retake">撮り直す</string>
+    <string name="test_shot_done">完了</string>
+    <string name="estimate_basis_default">容量は1枚%1$sで計算</string>
+    <string name="estimate_basis_measured">容量は試し撮りの1枚%1$sで計算</string>
+    <string name="folder_select">選択</string>
+    <string name="folder_cancel_selection">選択をやめる</string>
+    <string name="folder_select_all">すべて選択</string>
+    <string name="folder_other_sessions">他の撮影</string>
+    <string name="folder_photo_count">%1$d枚</string>
+    <string name="folder_selected_count">%1$d枚を選択中</string>
+    <string name="folder_selected_photo">%1$s、選択中</string>
+    <string name="folder_delete_message">元に戻せません。</string>
+    <string name="share_failed">共有できませんでした。枚数を減らして試してください。</string>
+    <string name="log_title">撮影ログ</string>
+    <string name="log_missed_only">失敗・見送りのみ</string>
+    <string name="log_share">CSVを共有</string>
+    <string name="log_no_missed">失敗や見送りはありません。</string>
+    <string name="blackout_close_action">黒画面を閉じる</string>
 </resources>

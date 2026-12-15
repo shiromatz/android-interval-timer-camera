@@ -35,7 +35,7 @@
     <string name="permission_required">Camera and notification permissions are required.</string>
     <string name="start_session_title">Start capture session</string>
     <string name="start_session_message">Start: %1$s\nEnd: %2$s\nInterval: %3$s\nEstimated captures: %4$d\n\nA notification will be shown during capture. Device power-saving settings may delay captures.</string>
-    <string name="short_interval_notice">%2$s\n\nAllow about %1$s for images at 2 MB each. Actual sizes vary.\n\nFor steadier timing, use blackout mode and keep the screen on.</string>
+    <string name="short_interval_notice">%2$s\n\nAllow about %1$s for images at %3$s each. Actual sizes vary.\n\nFor steadier timing, use blackout mode and keep the screen on.</string>
     <string name="one_second_warning">Taking a photo every second can heat up the device and drain the battery faster. If the camera is still capturing or saving a photo when the next shot is due, the app skips that shot.</string>
     <string name="short_interval_warning">Short intervals can heat up the device and drain the battery faster.</string>
     <string name="stop_session_title">Stop capture session?</string>
@@ -86,13 +86,13 @@
     <string name="folder_path_copied">Path copied.</string>
     <string name="folder_refresh">Refresh</string>
     <string name="folder_file_count">%1$d files</string>
-    <string name="folder_no_files">No files yet.</string>
+    <string name="folder_no_files">No photos yet.</string>
     <string name="folder_open">Open</string>
     <string name="folder_share">Share</string>
     <string name="folder_delete">Delete</string>
     <string name="folder_no_file_app">No app was found to open this file.</string>
     <string name="folder_no_share_app">No app was found to share this file.</string>
-    <string name="folder_delete_title">Delete this file?</string>
+    <string name="folder_delete_title">Delete selected photos (%1$d)?</string>
     <string name="folder_deleted">Deleted.</string>
     <string name="folder_delete_failed">Could not delete.</string>
 
@@ -137,7 +137,7 @@
     <string name="start_later">Set date/time</string>
     <string name="label_period">Duration</string>
     <string name="estimate_summary">About %1$d photos, %2$s</string>
-    <string name="estimate_schedule">%1$s to %2$s\nSize assumes 2 MB per photo</string>
+    <string name="estimate_schedule">%1$s to %2$s\n%3$s</string>
     <string name="estimate_unavailable">Check the date/time and interval</string>
     <string name="device_check">Device check</string>
     <string name="check_charging">Charging (%1$d%%)</string>
@@ -168,4 +168,27 @@
     <string name="countdown_minutes">In %1$d min</string>
     <string name="countdown_hours">In %1$d h %2$d min</string>
     <string name="countdown_days">In %1$d d %2$d h</string>
+
+    <string name="button_test_shot">Check framing with a test shot</string>
+    <string name="test_shot_title">Test shot</string>
+    <string name="test_shot_taking">Taking a photo…</string>
+    <string name="test_shot_size">%1$s. This photo is not saved.</string>
+    <string name="test_shot_retake">Retake</string>
+    <string name="test_shot_done">Done</string>
+    <string name="estimate_basis_default">Size assumes %1$s per photo</string>
+    <string name="estimate_basis_measured">Size assumes %1$s per photo, from your test shot</string>
+    <string name="folder_select">Select</string>
+    <string name="folder_cancel_selection">Cancel selection</string>
+    <string name="folder_select_all">Select all</string>
+    <string name="folder_other_sessions">Other sessions</string>
+    <string name="folder_photo_count">Photos: %1$d</string>
+    <string name="folder_selected_count">Selected: %1$d</string>
+    <string name="folder_selected_photo">%1$s, selected</string>
+    <string name="folder_delete_message">This cannot be undone.</string>
+    <string name="share_failed">Could not share. Try selecting fewer photos.</string>
+    <string name="log_title">Capture log</string>
+    <string name="log_missed_only">Missed only</string>
+    <string name="log_share">Share CSV</string>
+    <string name="log_no_missed">No missed captures.</string>
+    <string name="blackout_close_action">Close blackout screen</string>
 </resources>

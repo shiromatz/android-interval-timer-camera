@@ -18,13 +18,9 @@ class ImageStorageManager(private val context: Context) {
         return File(root, APP_FOLDER)
     }
 
-    fun sessionDirectory(config: SessionConfig): File {
-        return File(baseDirectory(), config.sessionId)
-    }
+    fun sessionDirectory(config: SessionConfig): File = sessionDirectory(config.sessionId)
 
-    fun imageFile(config: SessionConfig, captureTimeMillis: Long): File {
-        return File(sessionDirectory(config), TimeUtils.fileNameFor(captureTimeMillis))
-    }
+    fun sessionDirectory(sessionId: String): File = File(baseDirectory(), sessionId)
 
     fun imageTarget(config: SessionConfig, captureTimeMillis: Long): ImageCaptureTarget {
         val fileName = TimeUtils.fileNameFor(captureTimeMillis)
@@ -73,12 +69,46 @@ class ImageStorageManager(private val context: Context) {
         file.appendText(text)
     }
 
-    fun readLogText(config: SessionConfig): String? {
+    fun readLogText(sessionId: String): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return combineLogTexts(readPublicLogText(config), readFallbackLogText(config))
+            return combineLogTexts(readPublicLogText(sessionId), readFallbackLogText(sessionId))
         }
 
-        return logFile(config).takeIf { it.exists() }?.readText()
+        return File(sessionDirectory(sessionId), LOG_FILE_NAME).takeIf { it.exists() }?.readText()
+    }
+
+    /** Photos of one session, newest first. */
+    fun listImages(directory: File): List<StoredFile> =
+        listFiles(directory).filter { it.file.extension.lowercase() in IMAGE_EXTENSIONS }.asReversed()
+
+    /** Sessions that still have files, newest first. */
+    fun listSessionIds(): List<String> {
+        val ids = sortedSetOf<String>(reverseOrder())
+        baseDirectory().listFiles()?.filter { it.isDirectory }?.mapTo(ids) { it.name }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val parent = "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER/"
+            context.contentResolver.query(
+                filesCollectionUri(),
+                arrayOf(MediaStore.MediaColumns.RELATIVE_PATH),
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                arrayOf("$parent%"),
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0).orEmpty().removePrefix(parent).trimEnd('/')
+                    if (id.isNotBlank() && '/' !in id) ids += id
+                }
+            }
+        }
+        return ids.toList()
+    }
+
+    fun delete(file: StoredFile): Boolean {
+        if (file.uri != null) {
+            val deleted = runCatching { context.contentResolver.delete(file.uri, null, null) > 0 }.getOrDefault(false)
+            if (deleted) return true
+        }
+        return file.file.delete()
     }
 
     fun latestImageFile(directory: File): StoredFile? {
@@ -158,8 +188,8 @@ class ImageStorageManager(private val context: Context) {
         file.appendText(text)
     }
 
-    private fun readPublicLogText(config: SessionConfig): String? {
-        val uri = findMediaStoreFileUri(sessionDirectory(config), LOG_FILE_NAME)
+    private fun readPublicLogText(sessionId: String): String? {
+        val uri = findMediaStoreFileUri(sessionDirectory(sessionId), LOG_FILE_NAME)
         return uri?.let {
             runCatching {
                 context.contentResolver.openInputStream(it)?.bufferedReader()?.use { reader -> reader.readText() }
@@ -167,8 +197,8 @@ class ImageStorageManager(private val context: Context) {
         }
     }
 
-    private fun readFallbackLogText(config: SessionConfig): String? {
-        return fallbackLogFile(config).takeIf { it.exists() }?.readText()
+    private fun readFallbackLogText(sessionId: String): String? {
+        return fallbackLogFile(sessionId).takeIf { it.exists() }?.readText()
     }
 
     private fun combineLogTexts(vararg texts: String?): String? {
@@ -203,10 +233,12 @@ class ImageStorageManager(private val context: Context) {
         }
     }
 
-    private fun fallbackLogFile(config: SessionConfig): File {
+    private fun fallbackLogFile(config: SessionConfig): File = fallbackLogFile(config.sessionId)
+
+    private fun fallbackLogFile(sessionId: String): File {
         val root = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
             ?: File(context.filesDir, Environment.DIRECTORY_DOCUMENTS)
-        return File(File(root, APP_FOLDER), "${config.sessionId}/$LOG_FILE_NAME")
+        return File(File(root, APP_FOLDER), "$sessionId/$LOG_FILE_NAME")
     }
 
     private fun queryMediaStoreFiles(directory: File, newestImageOnly: Boolean = false): List<StoredFile> {

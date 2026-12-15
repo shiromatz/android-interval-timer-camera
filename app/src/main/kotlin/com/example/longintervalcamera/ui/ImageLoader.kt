@@ -26,10 +26,18 @@ class ImageLoader(private val context: Context) {
 
     fun cached(file: StoredFile): Bitmap? = cache.get(file.file.path)
 
-    fun thumbnail(file: StoredFile, sizePx: Int, onLoaded: (Bitmap?) -> Unit) = run(
+    /** [wanted] is checked just before loading, so requests that were scrolled past cost nothing. */
+    fun thumbnail(
+        file: StoredFile,
+        sizePx: Int,
+        wanted: () -> Boolean = { true },
+        onLoaded: (Bitmap?) -> Unit
+    ) = run(
         work = {
             val uri = file.uri
-            val bitmap = if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val bitmap = if (!wanted()) {
+                null
+            } else if (uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 runCatching { context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null) }.getOrNull()
             } else {
                 decode(file.file, sizePx)
