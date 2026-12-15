@@ -93,12 +93,8 @@ Androidスマートフォンを、長期無人観測用のインターバル撮�
 
 画面オフ・未操作・未充電などの条件では Android の Doze により通常のアラームやジョブは遅延される。
 
-1時間間隔撮影では秒単位の厳密性は不要なので、初期版では以下の方針とする。
-
-- 基本は `AlarmManager` で次回撮影を予約する
-- 撮影時刻の厳密性より、長期継続性を優先する
-- Dozeによる多少の遅延は許容する
-- ログには予定時刻と実際の撮影時刻の両方を保存する
+- 1分以上の間隔では、長期継続を優先し、従来どおり `AlarmManager` で次回撮影を1回ずつ予約する。
+- 1分未満の間隔では、連続撮影中の待ち時間をフォアグラウンドサービス内で管理する。完全消灯時の間隔精度は保証しない。
 
 ### 5.3 再起動時の扱い
 
@@ -137,11 +133,10 @@ com.example.longintervalcamera
 
 #### 入力項目
 
-- 撮影開始日時
-- 撮影終了日時
+- 撮影開始日時・終了日時（分単位）
 - 撮影間隔
-  - 数値
-  - 単位: 分 / 時間
+  - 時間・分・秒から選択する。初期値は1時間。
+  - 秒の範囲はrelease APKでは10〜59、性能測定用のdebug APKでは1〜59とする。
 - 保存先フォルダ名
 - JPEG品質
   - 初期値: 90
@@ -201,8 +196,7 @@ com.example.longintervalcamera
 
 注意:
 
-- 画面を完全に消すかどうかは端末・OS挙動に依存する
-- 画面が消えても foreground service とアラーム予約は維持する
+- 黒画面表示中は画面の点灯を維持する。秒単位の撮影では黒画面表示を推奨する。
 - 端末の省電力設定によっては停止する可能性があるため、初回起動時にバッテリー最適化除外を案内する
 
 ---
@@ -215,24 +209,22 @@ com.example.longintervalcamera
 - `CameraSelector.DEFAULT_BACK_CAMERA` を使う
 - インカメラは使わない
 - プレビュー表示は必須ではない
-- 撮影時のみカメラをバインドし、撮影後に解放する設計を優先する
+- 1分以上の間隔では1枚ごとにカメラを接続し、撮影後に解放する。
+- 秒単位ではCameraXの接続を再利用し、一時停止・停止・完了・エラー時に解放する。
 
 ### 9.2 撮影処理
 
 1回の撮影処理は以下の順序で行う。
 
 1. セッション状態を確認する
-2. 現在時刻が終了日時を過ぎていれば完了にする
+2. 撮影予定時刻と現在時刻をもとに終了条件を判定する
 3. バッテリー残量を確認する
 4. 空き容量を確認する
-5. カメラを初期化する
-6. アウトカメラを選択する
-7. JPEGファイル名を生成する
-8. `ImageCapture.takePicture()` で撮影する
-9. 成功または失敗をログに記録する
-10. カメラを解放する
-11. 次回撮影時刻を計算する
-12. 次回アラームを予約する
+5. JPEGファイル名を生成する
+6. 未接続ならアウトカメラを初期化する
+7. `ImageCapture.takePicture()` で撮影し、保存結果を待つ
+8. 成功または失敗をログに記録する
+9. 次回撮影時刻を計算し、撮影間隔に応じて待機またはアラーム予約を行う
 
 ---
 
@@ -339,6 +331,8 @@ error_type
 error_message
 ```
 
+撮影行の `scheduled_time` は予定時刻、`actual_time` はカメラに撮影を依頼する前に取得した時刻を示す。シャッター時刻と保存完了時刻はCSVに含めない。
+
 ### 12.3 result
 
 ```text
@@ -405,7 +399,8 @@ enum class SessionStatus {
 
 ### 14.1 基本方針
 
-- 各撮影後に次回撮影を1回だけ予約する
+- 開始・終了日時は端末の日時を基準とする。秒単位の連続撮影では経過時間を基準に次回まで待機する。
+- 次回撮影の待機とアラーム予約を重複させない。
 - 繰り返しアラームは使わない
 - 予定時刻を永続化する
 - アプリ再起動時に未完了セッションを検出する
@@ -438,8 +433,7 @@ nextScheduledTime = previousScheduledTime + intervalMillis
 - 予定: 13:00, 14:00, 15:00
 - 端末停止後、復帰: 16:30
 
-この場合、過去分をまとめ撮りしない。
-次回は 17:00 に設定する。
+この場合、次回は 17:00 に設定する。秒単位でも同様に、10秒間隔で最初の撮影と保存に12秒かかった場合は、10秒後の回を飛ばして20秒後を次の予定とする。
 
 ---
 
@@ -539,8 +533,8 @@ LongIntervalCamera 撮影中
 
 ### 18.1 基本方針
 
-- 撮影時だけカメラを開く
-- 撮影後はカメラを解放する
+- 1分以上の間隔では撮影時だけカメラを開く
+- 秒単位では開始確認時に発熱や電池消費について案内する
 - プレビューは原則使わない
 - 画面は黒画面または消灯
 - 充電しながらの運用を推奨する
@@ -597,6 +591,8 @@ estimatedCount = floor((endTime - startTime) / interval) + 1
 ```
 
 開始時刻と終了時刻の両方で撮影するため、単純な 30 × 24 = 720 より1枚多くなる場合がある。
+
+秒単位ではJPEGを1枚2 MBと仮定し、必要容量の目安も表示する。10秒間隔で1時間なら361枚、約722 MBとなる。
 
 ---
 
@@ -795,14 +791,14 @@ Core requirements:
 - During a session, run a foreground service with a persistent notification.
 - Show notification actions for pause and stop.
 - Provide a black screen Activity with minimum brightness for low-power operation.
-- Capture images at scheduled intervals using AlarmManager.
+- Use AlarmManager for intervals of at least one minute. For shorter intervals, track elapsed time in the foreground service and skip missed shots.
 - Do not use repeating alarms. Schedule the next capture after each capture.
 - Store session state persistently using DataStore or SharedPreferences.
 - Store a CSV log for each session.
 - Each log row must include:
   session_id, scheduled_time, actual_time, result, file_path, battery_percent, free_space_bytes, error_type, error_message.
 - Use CameraX ImageCapture.takePicture().
-- Open the camera only when capturing if feasible, then release it after capture.
+- Reuse the camera for intervals under one minute. Otherwise release it after each capture.
 - If a capture fails, log the failure and continue with the next scheduled capture.
 - If storage is too low, stop the session with an error.
 - If battery is too low, skip the capture and schedule the next one.
@@ -873,7 +869,7 @@ Use a simple UI. Functionality and reliability are more important than visual de
 Google Play公開なしなら、仕様はかなり単純化できる。重要なのは、ストア審査対応ではなく、次の3点である。
 
 1. Foreground Service + 通知で明示的に撮影中であること
-2. AlarmManagerで1回ずつ次回撮影を予約すること
+2. 撮影間隔に応じてサービス内の待機とAlarmManagerを使い分けること
 3. 撮影成功・失敗・遅延をすべてログに残すこと
 
 この仕様なら、Codexで段階的に実装させる対象として現実的である。

@@ -9,15 +9,17 @@ import java.time.format.DateTimeParseException
 object TimeUtils {
     private val zone: ZoneId = ZoneId.systemDefault()
     private val displayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+    private val secondsFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
     private val fileFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS").withZone(zone)
     private val sessionFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(zone)
     private val csvFormatter: DateTimeFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME.withZone(zone)
 
     fun nowMillis(): Long = System.currentTimeMillis()
 
-    fun formatDisplay(millis: Long?): String {
+    fun formatDisplay(millis: Long?, showSeconds: Boolean = false): String {
         return millis?.let {
-            LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone).format(displayFormatter)
+            val formatter = if (showSeconds) secondsFormatter else displayFormatter
+            LocalDateTime.ofInstant(Instant.ofEpochMilli(it), zone).format(formatter)
         } ?: "-"
     }
 

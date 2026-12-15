@@ -2,61 +2,77 @@ package com.example.longintervalcamera.camera
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
+import androidx.annotation.MainThread
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.takePicture
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.lifecycle.awaitInstance
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.example.longintervalcamera.data.CaptureResult
 import com.example.longintervalcamera.storage.ImageCaptureTarget
-import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 class CameraCaptureManager(private val context: Context) {
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val mainExecutor = java.util.concurrent.Executor { command -> mainHandler.post(command) }
-    private val cameraExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val debug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    private var boundCamera: BoundCamera? = null
 
-    suspend fun capture(target: ImageCaptureTarget, jpegQuality: Int): CameraCaptureOutcome {
+    // The service serializes requests and cancels the current one before releasing the camera.
+    @MainThread
+    suspend fun capture(
+        target: ImageCaptureTarget,
+        jpegQuality: Int,
+        keepBound: Boolean = false
+    ): CameraCaptureOutcome {
+        val requestMs = SystemClock.elapsedRealtime()
+        val quality = jpegQuality.coerceIn(1, 100)
+        var camera = boundCamera
+        var retain = false
         return try {
-            if (target is ImageCaptureTarget.FileTarget) {
-                target.file.parentFile?.mkdirs()
+            if (!keepBound || camera == null || camera.jpegQuality != quality) {
+                release()
+                camera = BoundCamera(ProcessCameraProvider.awaitInstance(context), quality)
+                boundCamera = camera
+                camera.bind()
             }
-            withContext(Dispatchers.Main) {
-                val provider = ProcessCameraProvider.getInstance(context).await(mainExecutor)
-                val lifecycleOwner = OneShotLifecycleOwner()
-                val imageCapture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .setJpegQuality(jpegQuality.coerceIn(1, 100))
-                    .build()
 
-                provider.unbindAll()
-                lifecycleOwner.start()
-                provider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    imageCapture
-                )
-
-                imageCapture.takePictureAwait(target, provider, lifecycleOwner)
+            var startedMs = 0L
+            val saved = camera.imageCapture.takePicture(
+                outputFileOptions = outputOptions(target),
+                onCaptureStarted = { startedMs = SystemClock.elapsedRealtime() }
+            )
+            if (debug && keepBound) {
+                val savedMs = SystemClock.elapsedRealtime()
+                Log.d("IntervalCapture", "requestMs=$requestMs startedMs=$startedMs savedMs=$savedMs")
             }
+            withContext(Dispatchers.IO) { clearPending(target, saved.savedUri) }
+            retain = keepBound
+            CameraCaptureOutcome(CaptureResult.SUCCESS, target.file, saved.savedUri)
         } catch (exception: CancellationException) {
             throw exception
+        } catch (exception: ImageCaptureException) {
+            CameraCaptureOutcome(
+                result = if (exception.imageCaptureError == ImageCapture.ERROR_FILE_IO) {
+                    CaptureResult.FAILED_SAVE
+                } else {
+                    CaptureResult.FAILED_CAPTURE
+                },
+                file = target.file,
+                errorType = exception::class.java.simpleName,
+                errorMessage = exception.message ?: "Capture failed"
+            )
         } catch (exception: Exception) {
             CameraCaptureOutcome(
                 result = CaptureResult.FAILED_CAMERA_INIT,
@@ -64,78 +80,33 @@ class CameraCaptureManager(private val context: Context) {
                 errorType = exception::class.java.simpleName,
                 errorMessage = exception.message ?: "Camera initialization failed"
             )
+        } finally {
+            // A cancellation may finish after another session has bound its own use case.
+            if (!retain && boundCamera === camera) release()
         }
     }
 
-    fun shutdown() {
-        cameraExecutor.shutdown()
+    @MainThread
+    fun release() {
+        val camera = boundCamera ?: return
+        boundCamera = null
+        camera.close()
     }
 
-    private suspend fun ImageCapture.takePictureAwait(
-        target: ImageCaptureTarget,
-        provider: ProcessCameraProvider,
-        lifecycleOwner: OneShotLifecycleOwner
-    ): CameraCaptureOutcome {
-        val outputOptions = when (target) {
-            is ImageCaptureTarget.FileTarget -> ImageCapture.OutputFileOptions.Builder(target.file).build()
+    @MainThread
+    fun shutdown() = release()
+
+    private fun outputOptions(target: ImageCaptureTarget): ImageCapture.OutputFileOptions {
+        return when (target) {
+            is ImageCaptureTarget.FileTarget -> {
+                target.file.parentFile?.mkdirs()
+                ImageCapture.OutputFileOptions.Builder(target.file).build()
+            }
             is ImageCaptureTarget.MediaStoreTarget -> ImageCapture.OutputFileOptions.Builder(
                 context.contentResolver,
                 target.collectionUri,
                 target.contentValues
             ).build()
-        }
-        return suspendCancellableCoroutine { continuation ->
-            val cleanup = {
-                provider.unbindAll()
-                lifecycleOwner.destroy()
-            }
-
-            takePicture(
-                outputOptions,
-                cameraExecutor,
-                object : ImageCapture.OnImageSavedCallback {
-                    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                        mainHandler.post {
-                            cleanup()
-                            if (continuation.isActive) {
-                                val savedUri = outputFileResults.savedUri
-                                clearPending(target, savedUri)
-                                continuation.resume(
-                                    CameraCaptureOutcome(
-                                        result = CaptureResult.SUCCESS,
-                                        file = target.file,
-                                        uri = savedUri
-                                    )
-                                )
-                            }
-                        }
-                    }
-
-                    override fun onError(exception: ImageCaptureException) {
-                        mainHandler.post {
-                            cleanup()
-                            if (continuation.isActive) {
-                                continuation.resume(
-                                    CameraCaptureOutcome(
-                                        result = if (exception.imageCaptureError == ImageCapture.ERROR_FILE_IO) {
-                                            CaptureResult.FAILED_SAVE
-                                        } else {
-                                            CaptureResult.FAILED_CAPTURE
-                                        },
-                                        file = target.file,
-                                        errorType = exception::class.java.simpleName,
-                                        errorMessage = exception.message ?: "Capture failed"
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-            )
-
-            continuation.invokeOnCancellation {
-                mainHandler.post { cleanup() }
-            }
         }
     }
 
@@ -149,36 +120,24 @@ class CameraCaptureManager(private val context: Context) {
         runCatching { context.contentResolver.update(savedUri, values, null, null) }
     }
 
-    private suspend fun <T> ListenableFuture<T>.await(executor: java.util.concurrent.Executor): T {
-        return suspendCancellableCoroutine { continuation ->
-            addListener(
-                {
-                    try {
-                        continuation.resume(get())
-                    } catch (exception: Exception) {
-                        continuation.resumeWithException(exception)
-                    }
-                },
-                executor
-            )
-            continuation.invokeOnCancellation { cancel(true) }
-        }
-    }
+    private class BoundCamera(
+        private val provider: ProcessCameraProvider,
+        val jpegQuality: Int
+    ) : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this)
+        val imageCapture: ImageCapture = ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setJpegQuality(jpegQuality)
+            .build()
 
-    private class OneShotLifecycleOwner : LifecycleOwner {
-        private val registry = LifecycleRegistry(this)
-
-        override val lifecycle: Lifecycle
-            get() = registry
-
-        fun start() {
-            registry.currentState = Lifecycle.State.CREATED
-            registry.currentState = Lifecycle.State.STARTED
-            registry.currentState = Lifecycle.State.RESUMED
+        fun bind() {
+            lifecycle.currentState = Lifecycle.State.RESUMED
+            provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, imageCapture)
         }
 
-        fun destroy() {
-            registry.currentState = Lifecycle.State.DESTROYED
+        fun close() {
+            provider.unbind(imageCapture)
+            lifecycle.currentState = Lifecycle.State.DESTROYED
         }
     }
 }

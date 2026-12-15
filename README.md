@@ -23,7 +23,7 @@ adb install -r LongIntervalCamera-release.apk
 
 - JPEG capture with the rear camera only
 - Configurable start date/time, end date/time, and capture interval
-- Minute-based and hour-based interval settings
+- Capture intervals in seconds, minutes, or hours
 - Session-specific save folders
 - CSV logging for capture success, failure, and skipped captures
 - Long-running capture via foreground service and notification
@@ -50,6 +50,12 @@ Development and testing primarily target Pixel 6a.
 
 After capture, use `Open latest image` to open the latest JPEG directly. To work with any saved file, use `Open save folder`, then `Open`, `Share`, or `Delete` for each file.
 
+### Capturing every few seconds
+
+Select `seconds` and enter 10–59 in a release build. Debug builds accept 1–59 for performance testing. Start and end times still use whole minutes. If saving a photo runs past the next scheduled shot, the app skips that shot.
+
+Use blackout mode to keep the screen on at low brightness. Timing may vary when the screen is off. Short intervals keep the camera active, which can increase heat and battery use. At 10-second intervals, one hour includes up to 361 photos, or about 722 MB at 2 MB per JPEG. Actual file sizes vary.
+
 ## Storage
 
 Captured images are stored under shared Pictures.
@@ -71,6 +77,8 @@ Log filename:
 ```text
 capture_log.csv
 ```
+
+For each capture, `actual_time` records the time just before the app requests a photo. Shutter and save times can differ.
 
 ## Notes
 

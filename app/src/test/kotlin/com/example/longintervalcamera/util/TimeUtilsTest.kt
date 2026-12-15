@@ -5,6 +5,15 @@ import org.junit.Test
 
 class TimeUtilsTest {
     @Test
+    fun secondPrecisionDoesNotChangeDateInputs() {
+        val input = "2026-12-14 15:30"
+        val time = requireNotNull(TimeUtils.parseDisplay(input)) + 17_000
+        assertEquals(input, TimeUtils.formatDisplay(time))
+        assertEquals("2026-12-14 15:30:17", TimeUtils.formatDisplay(time, showSeconds = true))
+        assertEquals("-", TimeUtils.formatDisplay(null, showSeconds = true))
+    }
+
+    @Test
     fun defaultStartRoundsUpToNextFiveMinuteBoundary() {
         val base = (10L * 60L * 60L + 2L * 60L + 13L) * 1000L
 
