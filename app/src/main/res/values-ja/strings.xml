@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LongIntervalCamera</string>
-    <string name="app_subtitle">長期インターバル撮影</string>
 
     <string-array name="interval_units">
         <item>時間</item>
@@ -9,12 +8,8 @@
         <item>秒</item>
     </string-array>
 
-    <string name="section_settings">設定</string>
-    <string name="section_status">状態</string>
-    <string name="section_actions">操作</string>
     <string name="label_start_datetime">撮影開始日時</string>
     <string name="label_end_datetime">撮影終了日時</string>
-    <string name="hint_interval">間隔</string>
     <string name="label_capture_interval">撮影間隔</string>
     <string name="label_capture_interval_seconds">撮影間隔（%1$d〜%2$d）</string>
     <string name="label_jpeg_quality">JPEG品質</string>
@@ -22,15 +17,7 @@
     <string name="label_min_battery_percent">最低バッテリー残量</string>
     <string name="label_min_free_space_gb">最低空き容量(GB)</string>
     <string name="label_blackout_mode">画面暗転モード</string>
-    <string name="label_current_status">現在の状態</string>
     <string name="label_next_capture">次回撮影</string>
-    <string name="label_captured_count">撮影済み枚数</string>
-    <string name="label_last_capture">最後の撮影</string>
-    <string name="label_last_result">最後の結果</string>
-    <string name="label_save_location">保存先</string>
-    <string name="label_battery">バッテリー</string>
-    <string name="label_free_space">空き容量</string>
-    <string name="status_line">%1$s: %2$s</string>
 
     <string name="button_start_capture">撮影開始</string>
     <string name="button_pause">一時停止</string>
@@ -39,7 +26,6 @@
     <string name="button_blackout_display">黒画面表示</string>
     <string name="button_show_log">ログ表示</string>
     <string name="button_open_latest_image">最新画像を開く</string>
-    <string name="button_open_save_folder">保存フォルダを開く</string>
     <string name="button_start">開始</string>
     <string name="button_cancel">キャンセル</string>
     <string name="button_close">閉じる</string>
@@ -52,7 +38,6 @@
     <string name="short_interval_notice">%2$s\n\n画像の保存には約%1$sの空き容量が必要です（1枚2 MBで試算）。実際の容量は写真によって変わります。\n\n間隔を安定させるには、画面暗転モードを使い、画面を消さずに撮影してください。</string>
     <string name="one_second_warning">1秒間隔で撮影すると、端末が熱くなり、電池の消耗が早まることがあります。撮影や保存が間に合わない場合は、次の撮影をスキップします。</string>
     <string name="short_interval_warning">撮影間隔が短いと、端末が熱くなり、電池の消耗が早まることがあります。</string>
-    <string name="no_resumable_session">再開できる未完了セッションがありません。</string>
     <string name="stop_session_title">撮影セッションを停止しますか？</string>
     <string name="stop_session_message">停止後も撮影済み画像とログは保存されます。</string>
 
@@ -66,8 +51,6 @@
     <string name="validation_free_space">最低空き容量は0以上で指定してください。</string>
 
     <string name="no_log">ログはまだありません。</string>
-    <string name="no_save_location">保存先はまだありません。</string>
-    <string name="no_openable_image">開ける画像はまだありません。</string>
     <string name="no_image_app">画像を開けるアプリが見つかりません。</string>
     <string name="log_row_scheduled">予定: %1$s</string>
     <string name="log_row_actual">実行: %1$s</string>
@@ -138,4 +121,49 @@
     <string name="notification_completed_title">撮影が完了しました</string>
     <string name="notification_error_title">撮影がエラーで停止しました</string>
     <string name="notification_interrupted_title">撮影が中断しています</string>
+
+    <string-array name="capture_periods">
+        <item>1時間</item>
+        <item>1日</item>
+        <item>1週間</item>
+        <item>30日</item>
+        <item>終了日時を指定</item>
+    </string-array>
+    <string name="new_session">新しい撮影</string>
+    <string name="label_start">開始</string>
+    <string name="start_now">今すぐ</string>
+    <string name="start_later">日時を指定</string>
+    <string name="label_period">撮影期間</string>
+    <string name="estimate_summary">約%1$d枚・約%2$s</string>
+    <string name="estimate_schedule">%1$s 〜 %2$s\n容量は1枚2 MBで計算</string>
+    <string name="estimate_unavailable">日時と撮影間隔を確認してください</string>
+    <string name="device_check">端末の確認</string>
+    <string name="check_charging">充電中（%1$d%%）</string>
+    <string name="check_not_charging">充電していません（%1$d%%）。長時間の撮影では充電してください。</string>
+    <string name="check_storage_ok">空き容量 %1$s</string>
+    <string name="check_storage_low">空き容量 %1$s。途中で不足する可能性があります。</string>
+    <string name="check_screen_off">画面が消えると撮影が遅れることがあります。短い間隔では画面暗転モードをおすすめします。</string>
+    <string name="check_power_ok">バッテリー最適化の対象外です</string>
+    <string name="check_power_limited">バッテリー最適化により、撮影が遅れたり止まったりすることがあります。</string>
+    <string name="details_show">詳細設定を表示</string>
+    <string name="details_hide">詳細設定を閉じる</string>
+    <string name="folder_auto_hint">自動（開始日時）</string>
+    <string name="previous_session">前回の撮影</string>
+    <string name="previous_session_summary">%1$s・%2$d枚</string>
+    <string name="button_images">画像</string>
+    <string name="button_end_session">撮影を終了</string>
+    <string name="active_until">%1$s まで</string>
+    <string name="active_paused_hint">再開すると、次の予定時刻から撮影を続けます。</string>
+    <string name="active_count">%1$d / %2$d枚</string>
+    <string name="active_missed">失敗・見送り: %1$d</string>
+    <string name="active_latest">%1$s  %2$s</string>
+    <string name="active_device">バッテリー %1$d%%（%2$s）・空き %3$s</string>
+    <string name="active_power_limited">⚠ バッテリー最適化により、撮影が遅れることがあります。</string>
+    <string name="charging">充電中</string>
+    <string name="not_charging">充電していません</string>
+    <string name="countdown_due">まもなく</string>
+    <string name="countdown_seconds">あと%1$d秒</string>
+    <string name="countdown_minutes">あと%1$d分</string>
+    <string name="countdown_hours">あと%1$d時間%2$d分</string>
+    <string name="countdown_days">あと%1$d日%2$d時間</string>
 </resources>

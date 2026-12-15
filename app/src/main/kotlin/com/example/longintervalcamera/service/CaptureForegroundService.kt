@@ -254,7 +254,8 @@ class CaptureForegroundService : Service() {
             )
             val afterSkip = runningConfig.copy(
                 runningStartedTimeMillis = null,
-                lastResult = CaptureResult.SKIPPED_LOW_BATTERY.name
+                lastResult = CaptureResult.SKIPPED_LOW_BATTERY.name,
+                missedCount = runningConfig.missedCount + 1
             )
             scheduleAfterAttempt(afterSkip, slot)
             return
@@ -274,7 +275,8 @@ class CaptureForegroundService : Service() {
                 status = SessionStatus.ERROR,
                 nextCaptureTimeMillis = null,
                 runningStartedTimeMillis = null,
-                lastResult = CaptureResult.SKIPPED_LOW_STORAGE.name
+                lastResult = CaptureResult.SKIPPED_LOW_STORAGE.name,
+                missedCount = runningConfig.missedCount + 1
             )
             finishWithAlert(updated)
             return
@@ -328,7 +330,8 @@ class CaptureForegroundService : Service() {
             lastCaptureTimeMillis = actualTime,
             lastResult = outcome.result.name,
             runningStartedTimeMillis = null,
-            consecutiveCameraFailures = cameraFailures
+            consecutiveCameraFailures = cameraFailures,
+            missedCount = runningConfig.missedCount + if (outcome.result.isMissedCapture) 1 else 0
         )
 
         if (shouldStopForSaveFailure || shouldStopForCameraFailure) {

@@ -49,4 +49,12 @@ class SessionMathTest {
 
         assertEquals(17L * oneHour, SessionMath.firstSlotAfter(base, oneHour, now))
     }
+
+    @Test
+    fun remainingCapturesSkipSlotsBeforeNow() {
+        assertEquals(11L, SessionMath.estimateRemainingCaptures(1_000L, 11_000L, 1_000L, 0L))
+        assertEquals(11L, SessionMath.estimateRemainingCaptures(1_000L, 11_000L, 1_000L, 1_500L))
+        assertEquals(8L, SessionMath.estimateRemainingCaptures(1_000L, 11_000L, 1_000L, 4_500L))
+        assertEquals(0L, SessionMath.estimateRemainingCaptures(1_000L, 11_000L, 0L, 4_500L))
+    }
 }

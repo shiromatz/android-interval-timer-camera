@@ -82,6 +82,10 @@ class ImageStorageManager(private val context: Context) {
     }
 
     fun latestImageFile(directory: File): StoredFile? {
+        // Reading one row keeps this cheap for sessions with thousands of photos.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            queryMediaStoreFiles(directory, newestImageOnly = true).firstOrNull()?.let { return it }
+        }
         return listFiles(directory)
             .filter { it.file.extension.lowercase() in IMAGE_EXTENSIONS }
             .maxByOrNull { it.name }
@@ -205,7 +209,7 @@ class ImageStorageManager(private val context: Context) {
         return File(File(root, APP_FOLDER), "${config.sessionId}/$LOG_FILE_NAME")
     }
 
-    private fun queryMediaStoreFiles(directory: File): List<StoredFile> {
+    private fun queryMediaStoreFiles(directory: File, newestImageOnly: Boolean = false): List<StoredFile> {
         val relativePath = relativePathFor(directory) ?: return emptyList()
         val collectionUri = filesCollectionUri()
         val projection = arrayOf(
@@ -214,7 +218,9 @@ class ImageStorageManager(private val context: Context) {
             MediaStore.MediaColumns.SIZE,
             MediaStore.MediaColumns.MIME_TYPE
         )
-        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH}=?"
+        val selection = "${MediaStore.MediaColumns.RELATIVE_PATH}=?" +
+            if (newestImageOnly) " AND ${MediaStore.MediaColumns.MIME_TYPE}='$IMAGE_MIME_TYPE'" else ""
+        val order = if (newestImageOnly) "DESC" else "ASC"
         val files = mutableListOf<StoredFile>()
 
         context.contentResolver.query(
@@ -222,7 +228,7 @@ class ImageStorageManager(private val context: Context) {
             projection,
             selection,
             arrayOf(relativePath),
-            "${MediaStore.MediaColumns.DISPLAY_NAME} ASC"
+            "${MediaStore.MediaColumns.DISPLAY_NAME} $order"
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
             val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
@@ -240,6 +246,7 @@ class ImageStorageManager(private val context: Context) {
                         mimeType = cursor.getString(mimeTypeColumn)
                     )
                 )
+                if (newestImageOnly) break
             }
         }
 

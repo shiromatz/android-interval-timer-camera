@@ -26,7 +26,8 @@ class SessionRepository(context: Context) {
             lastCaptureTimeMillis = prefs.getLongOrNull(KEY_LAST_CAPTURE),
             lastResult = prefs.getString(KEY_LAST_RESULT, null),
             runningStartedTimeMillis = prefs.getLongOrNull(KEY_RUNNING_STARTED),
-            consecutiveCameraFailures = prefs.getInt(KEY_CAMERA_FAILURES, 0)
+            consecutiveCameraFailures = prefs.getInt(KEY_CAMERA_FAILURES, 0),
+            missedCount = prefs.getInt(KEY_MISSED_COUNT, 0)
         )
     }
 
@@ -49,6 +50,7 @@ class SessionRepository(context: Context) {
             .putString(KEY_LAST_RESULT, config.lastResult)
             .putNullableLong(KEY_RUNNING_STARTED, config.runningStartedTimeMillis)
             .putInt(KEY_CAMERA_FAILURES, config.consecutiveCameraFailures)
+            .putInt(KEY_MISSED_COUNT, config.missedCount)
             .commit()
     }
 
@@ -92,5 +94,6 @@ class SessionRepository(context: Context) {
         private const val KEY_LAST_RESULT = "last_result"
         private const val KEY_RUNNING_STARTED = "running_started"
         private const val KEY_CAMERA_FAILURES = "camera_failures"
+        private const val KEY_MISSED_COUNT = "missed_count"
     }
 }
