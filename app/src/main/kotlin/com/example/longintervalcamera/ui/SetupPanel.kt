@@ -93,6 +93,8 @@ class SetupPanel(
     private val minBatteryEdit = edit(InputType.TYPE_CLASS_NUMBER)
     private val minFreeSpaceEdit = edit(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
 
+    private val themeSpinner = spinner(R.array.app_themes)
+
     init {
         // The form is restored by hand, so generated view ids must not be matched to old state.
         view.isSaveFromParentEnabled = false
@@ -161,6 +163,8 @@ class SetupPanel(
             ),
             top = 8
         )
+        details.addSpaced(label(R.string.label_theme), top = 8)
+        details.addView(themeSpinner)
         view.addView(details)
         showDetails(false)
 
@@ -461,6 +465,14 @@ class SetupPanel(
         }
         periodSpinner.onItemSelectedListener = selection
         intervalUnitSpinner.onItemSelectedListener = selection
+        themeSpinner.setSelection(AppTheme.current(activity).ordinal)
+        themeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val chosen = AppTheme.entries[position]
+                if (chosen != AppTheme.current(activity)) AppTheme.choose(activity, chosen)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
         blackoutCheck.setOnCheckedChangeListener { _, _ -> onFormChanged() }
     }
 

@@ -33,6 +33,7 @@ adb install -r LongIntervalCamera-release.apk
 - Test shot to check framing and file size
 - Thumbnail view of saved photos, with sharing and deleting
 - Capture log with a missed-captures filter and CSV sharing
+- Light and dark themes, following the device setting by default
 - Japanese UI when the device language is Japanese, and English otherwise
 
 ## Requirements
@@ -47,7 +48,7 @@ Development and testing primarily target Pixel 6a.
 1. Open the app and tap `Check framing with a test shot`. Test shots are not saved.
 2. Choose when to start, the interval, and the duration. The estimated number of photos and storage appear as you type.
 3. Resolve any warnings in the device check.
-4. To change the save folder name, JPEG quality, minimum battery level, or minimum free space, open the advanced settings.
+4. To change the save folder name, JPEG quality, minimum battery level, minimum free space, or theme, open the advanced settings.
 5. Tap `Start capture`.
 6. During capture, the main screen shows the time to the next photo, progress, missed captures, and the latest photo. The notification also shows the status and lets you pause or resume.
 7. Use blackout mode when you want to reduce screen output. Press and hold the screen to close it.
@@ -58,7 +59,7 @@ The app notifies you when a session finishes, stops because of an error, or is i
 
 ### Capturing every few seconds
 
-Select `seconds` and enter 1–59. Start and end times still use whole minutes. If the camera is still capturing or saving a photo when the next shot is due, the app skips that shot.
+Select `sec` and enter 1–59. Start and end times still use whole minutes. If the camera is still capturing or saving a photo when the next shot is due, the app skips that shot.
 
 At a **1-second interval**, the confirmation screen warns that the device may heat up and some shots may be missed.
 

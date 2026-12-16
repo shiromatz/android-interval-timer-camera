@@ -2,6 +2,7 @@ package com.example.longintervalcamera
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -23,6 +24,7 @@ import com.example.longintervalcamera.logging.CaptureLogger
 import com.example.longintervalcamera.scheduler.CaptureAlarmScheduler
 import com.example.longintervalcamera.service.CaptureForegroundService
 import com.example.longintervalcamera.storage.ImageStorageManager
+import com.example.longintervalcamera.ui.AppTheme
 import com.example.longintervalcamera.ui.ActivePanel
 import com.example.longintervalcamera.ui.FileIntents
 import com.example.longintervalcamera.ui.Formats
@@ -62,8 +64,14 @@ class MainActivity : android.app.Activity() {
         }
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppTheme.attach(this, newBase)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppTheme.sync(this)
         repository = SessionRepository(this)
         storageManager = ImageStorageManager(this)
         logger = CaptureLogger(storageManager)

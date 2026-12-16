@@ -189,4 +189,11 @@
     <string name="log_share">CSVを共有</string>
     <string name="log_no_missed">失敗や見送りはありません。</string>
     <string name="blackout_close_action">黒画面を閉じる</string>
+
+    <string name="label_theme">テーマ</string>
+    <string-array name="app_themes">
+        <item>端末に合わせる</item>
+        <item>ライト</item>
+        <item>ダーク</item>
+    </string-array>
 </resources>

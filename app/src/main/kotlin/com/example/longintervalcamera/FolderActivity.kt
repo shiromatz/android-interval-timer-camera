@@ -2,6 +2,7 @@ package com.example.longintervalcamera
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -19,6 +20,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.example.longintervalcamera.storage.ImageStorageManager
 import com.example.longintervalcamera.storage.StoredFile
+import com.example.longintervalcamera.ui.AppTheme
 import com.example.longintervalcamera.ui.FileIntents
 import com.example.longintervalcamera.ui.ImageLoader
 import com.example.longintervalcamera.ui.column
@@ -47,6 +49,11 @@ class FolderActivity : Activity() {
     private val selected = mutableSetOf<String>()
     private var selecting = false
     private val adapter = PhotoAdapter()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppTheme.attach(this, newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
