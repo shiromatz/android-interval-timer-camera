@@ -17,6 +17,7 @@ import android.widget.ListView
 import android.widget.TextView
 import com.example.longintervalcamera.logging.LogRow
 import com.example.longintervalcamera.storage.ImageStorageManager
+import com.example.longintervalcamera.ui.AppTheme
 import com.example.longintervalcamera.ui.FileIntents
 import com.example.longintervalcamera.ui.Formats
 import com.example.longintervalcamera.ui.ImageLoader
@@ -44,6 +45,11 @@ class LogActivity : Activity() {
     private var allRows: List<LogRow> = emptyList()
     private var rows: List<LogRow> = emptyList()
     private val adapter = LogAdapter()
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppTheme.attach(this, newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

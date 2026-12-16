@@ -3,9 +3,9 @@
     <string name="app_name">LongIntervalCamera</string>
 
     <string-array name="interval_units">
-        <item>hours</item>
-        <item>minutes</item>
-        <item>seconds</item>
+        <item>hr</item>
+        <item>min</item>
+        <item>sec</item>
     </string-array>
 
     <string name="label_start_datetime">Start date/time</string>
@@ -191,4 +191,11 @@
     <string name="log_share">Share CSV</string>
     <string name="log_no_missed">No missed captures.</string>
     <string name="blackout_close_action">Close blackout screen</string>
+
+    <string name="label_theme">Theme</string>
+    <string-array name="app_themes">
+        <item>Use device setting</item>
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
 </resources>

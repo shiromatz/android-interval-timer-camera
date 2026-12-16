@@ -15,6 +15,7 @@ import android.widget.TextView
 import com.example.longintervalcamera.camera.CameraCaptureManager
 import com.example.longintervalcamera.data.CaptureResult
 import com.example.longintervalcamera.storage.ImageCaptureTarget
+import com.example.longintervalcamera.ui.AppTheme
 import com.example.longintervalcamera.ui.Formats
 import com.example.longintervalcamera.ui.ImageLoader
 import com.example.longintervalcamera.ui.SessionText
@@ -45,6 +46,11 @@ class TestShotActivity : Activity() {
     private lateinit var photo: ImageView
     private lateinit var status: TextView
     private lateinit var retakeButton: Button
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppTheme.attach(this, newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

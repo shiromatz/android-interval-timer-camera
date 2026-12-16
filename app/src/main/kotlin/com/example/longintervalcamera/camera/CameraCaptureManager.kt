@@ -29,12 +29,15 @@ class CameraCaptureManager(private val context: Context) {
     private val debug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     private var boundCamera: BoundCamera? = null
 
+    // [onRequested] runs just before the photo is requested. Cancelling after that does not stop
+    // the photo from being saved.
     // The service serializes requests and cancels the current one before releasing the camera.
     @MainThread
     suspend fun capture(
         target: ImageCaptureTarget,
         jpegQuality: Int,
-        keepBound: Boolean = false
+        keepBound: Boolean = false,
+        onRequested: () -> Unit = {}
     ): CameraCaptureOutcome {
         val requestMs = SystemClock.elapsedRealtime()
         val quality = jpegQuality.coerceIn(1, 100)
@@ -48,6 +51,7 @@ class CameraCaptureManager(private val context: Context) {
                 camera.bind()
             }
 
+            onRequested()
             var startedMs = 0L
             val saved = camera.imageCapture.takePicture(
                 outputFileOptions = outputOptions(target),
