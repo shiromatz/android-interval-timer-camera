@@ -37,7 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /**
- * Takes one throwaway photo exactly as a session would, so the framing, focus, and file size can be
+ * Takes one throwaway photo through the same camera code as a session, so the framing, focus, and file size can be
  * checked first. The camera is released after each shot.
  */
 class TestShotActivity : Activity() {
@@ -96,7 +96,7 @@ class TestShotActivity : Activity() {
             try {
                 val quality = intent.getIntExtra(EXTRA_QUALITY, DEFAULT_QUALITY)
                 val result = withTimeoutOrNull(TIMEOUT_MILLIS) {
-                    camera.capture(ImageCaptureTarget.FileTarget(file), quality).result
+                    camera.capture({ ImageCaptureTarget.FileTarget(file) }, quality).result
                 } ?: CaptureResult.FAILED_CAPTURE
                 val maxPx = maxOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
                 val bitmap: Bitmap? = if (result == CaptureResult.SUCCESS) {
