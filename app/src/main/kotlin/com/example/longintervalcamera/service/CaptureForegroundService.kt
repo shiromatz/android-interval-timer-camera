@@ -46,6 +46,10 @@ class CaptureForegroundService : Service() {
     private lateinit var notifier: SessionNotifier
     private var captureJob: Job? = null
 
+    // The attempt whose photo has been requested but not recorded yet.
+    private var shotJob: Job? = null
+    private var endJob: Job? = null
+
     override fun onCreate() {
         super.onCreate()
         repository = SessionRepository(this)
@@ -78,9 +82,10 @@ class CaptureForegroundService : Service() {
                     queueCapture(current, slotAt(scheduled))
                 }
             }
-            ACTION_PAUSE -> handlePause()
+            // A stop that is already waiting for the last photo must not turn into a pause.
+            ACTION_PAUSE -> if (endJob?.isActive != true) afterCurrentShot(::handlePause)
             ACTION_RESUME -> if (current.status == SessionStatus.PAUSED) handleResume(current)
-            ACTION_STOP -> handleStopByUser()
+            ACTION_STOP -> afterCurrentShot(::handleStopByUser)
         }
 
         return START_STICKY
@@ -136,8 +141,23 @@ class CaptureForegroundService : Service() {
         cameraCaptureManager.release()
     }
 
+    /** Runs [end] once a photo that is already being taken has been counted and logged. */
+    private fun afterCurrentShot(end: () -> Unit) {
+        endJob?.cancel()
+        val shot = shotJob?.takeIf { it.isActive }
+        if (shot == null) {
+            end()
+            return
+        }
+        endJob = serviceScope.launch {
+            withTimeoutOrNull(SHOT_GRACE_MILLIS) { shot.join() }
+            end()
+        }
+    }
+
     private fun handlePause() {
-        val config = repository.getSession() ?: return
+        // The photo it waited for may have been the last one of the session.
+        val config = repository.getSession()?.takeIf { it.status.isUnfinished } ?: return
         cancelPending()
         logger.append(
             config = config,
@@ -160,7 +180,7 @@ class CaptureForegroundService : Service() {
     }
 
     private fun handleStopByUser() {
-        val config = repository.getSession() ?: return
+        val config = repository.getSession()?.takeIf { it.status.isUnfinished } ?: return
         cancelPending()
         logger.append(
             config = config,
@@ -284,7 +304,12 @@ class CaptureForegroundService : Service() {
 
         val target = storageManager.imageTarget(runningConfig, actualTime)
         val outcome = withTimeoutOrNull(CAPTURE_TIMEOUT_MILLIS) {
-            cameraCaptureManager.capture(target, runningConfig.jpegQuality, keepBound = short)
+            cameraCaptureManager.capture(
+                target,
+                runningConfig.jpegQuality,
+                keepBound = short,
+                onRequested = { shotJob = captureJob }
+            )
         } ?: CameraCaptureOutcome(
             result = CaptureResult.FAILED_CAPTURE,
             file = target.file,
@@ -426,6 +451,7 @@ class CaptureForegroundService : Service() {
 
         private const val MAX_CAMERA_FAILURES = 3
         private const val CAPTURE_WAKE_LOCK_TIMEOUT_MILLIS = 3L * 60L * 1000L
+        private const val SHOT_GRACE_MILLIS = 10L * 1000L
         private const val CAPTURE_TIMEOUT_MILLIS = 120L * 1000L
 
         fun start(context: Context) {
