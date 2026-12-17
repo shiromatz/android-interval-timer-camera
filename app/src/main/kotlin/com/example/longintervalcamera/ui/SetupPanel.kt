@@ -23,6 +23,8 @@ import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
 import com.example.longintervalcamera.R
+import com.example.longintervalcamera.data.EndCondition
+import com.example.longintervalcamera.data.EndMode
 import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
@@ -35,6 +37,7 @@ import com.example.longintervalcamera.util.StorageUtils
 import com.example.longintervalcamera.util.TimeUtils
 import java.io.File
 import java.math.BigDecimal
+import java.text.DecimalFormat
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -64,7 +67,18 @@ class SetupPanel(
     private val startLater = radio(R.string.start_later)
     private val startTimeEdit = dateEdit()
     private val startTimeField = field(R.string.label_start_datetime, startTimeEdit)
-    private val periodSpinner = spinner(R.array.capture_periods)
+    private val modes = linkedMapOf(
+        EndMode.DURATION to radio(R.string.mode_duration),
+        EndMode.DATE_TIME to radio(R.string.mode_date),
+        EndMode.COUNT to radio(R.string.mode_count),
+        EndMode.MANUAL to radio(R.string.mode_manual)
+    )
+    private val durationEdit = edit(InputType.TYPE_CLASS_NUMBER)
+    private val durationUnit = spinner(R.array.duration_units)
+    private val durationControls = activity.column()
+    private val countEdit = edit(InputType.TYPE_CLASS_NUMBER)
+    private val countControls = activity.column()
+    private val manualNote = activity.text(activity.getString(R.string.manual_notice), 14f, R.color.warning)
     private val endTimeEdit = dateEdit()
     private val endTimeField = field(R.string.label_end_datetime, endTimeEdit)
     private val intervalEdit = edit(InputType.TYPE_CLASS_NUMBER)
@@ -123,24 +137,35 @@ class SetupPanel(
         })
         view.addView(startTimeField)
 
-        view.addSpaced(
-            activity.evenRow(
-                activity.column().apply {
-                    addView(intervalLabel)
-                    addView(LinearLayout(activity).apply {
-                        addView(intervalEdit, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
-                        addView(intervalUnitSpinner, LinearLayout.LayoutParams(0, WRAP_CONTENT, 3f))
-                    })
-                    addView(errorText(intervalEdit))
-                },
-                activity.column().apply {
-                    addView(label(R.string.label_period))
-                    addView(periodSpinner)
-                }
-            ),
-            top = 8
-        )
+        intervalLabel.labelFor = intervalEdit.id
+        view.addSpaced(intervalLabel, top = 8)
+        view.addView(activity.evenRow(intervalEdit, intervalUnitSpinner))
+        view.addView(errorText(intervalEdit))
+
+        view.addSpaced(label(R.string.label_end_condition), top = 8)
+        view.addView(modeSelector())
+        durationControls.addView(label(R.string.label_period).apply { labelFor = durationEdit.id })
+        durationControls.addView(activity.evenRow(durationEdit, durationUnit))
+        durationControls.addView(errorText(durationEdit))
+        val presets = listOf(1 to CapturePeriod.HOURS, 1 to CapturePeriod.DAYS,
+            7 to CapturePeriod.DAYS, 30 to CapturePeriod.DAYS)
+        val labels = activity.resources.getStringArray(R.array.capture_periods)
+        durationControls.addView(activity.evenRow(*presets.mapIndexed { i, (value, unit) ->
+            presetButton(labels[i]) {
+                durationUnit.setSelection(unit.ordinal)
+                durationEdit.setText(DecimalFormat("0").format(value))
+            }
+        }.toTypedArray()))
+        view.addView(durationControls)
         view.addView(endTimeField)
+        countControls.addView(field(R.string.label_target_count, countEdit))
+        countControls.addView(activity.evenRow(*listOf(100, 300, 600, 1000).map { count ->
+            presetButton(activity.getString(R.string.count_preset, count)) {
+                countEdit.setText(DecimalFormat("0").format(count))
+            }
+        }.toTypedArray()))
+        view.addView(countControls)
+        view.addView(manualNote)
 
         view.addSpaced(activity.card().apply {
             addView(estimateText)
@@ -171,15 +196,54 @@ class SetupPanel(
         watchChanges()
     }
 
+    private fun presetButton(text: String, choose: () -> Unit) = activity.textButton(text, onClick = choose).apply {
+        setPadding(activity.dp(2), 0, activity.dp(2), 0)
+        minWidth = 0
+    }
+
+    private fun modeSelector() = RadioGroup(activity).apply {
+        orientation = RadioGroup.HORIZONTAL
+        val buttons = modes.values
+        buttons.forEach { button ->
+            button.textSize = 14f
+            addView(button, RadioGroup.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
+        // Respond to the space actually available, including split-screen and large fonts.
+        addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val required = buttons.sumOf { it.compoundPaddingLeft + it.compoundPaddingRight +
+                kotlin.math.ceil(it.paint.measureText(it.text.toString())).toInt() + activity.dp(4) }
+            val direction = if (required <= right - left) RadioGroup.HORIZONTAL else RadioGroup.VERTICAL
+            if (orientation != direction) orientation = direction
+        }
+        setOnCheckedChangeListener { _, _ -> onFormChanged() }
+    }
+
+    private fun mode() = modes.entries.firstOrNull { it.value.isChecked }?.key ?: EndMode.DURATION
+
     /** Fills the form for the next session, keeping the settings of the previous one. */
     fun applyDefaults(previous: SessionConfig?) = update {
         val start = TimeUtils.defaultStartMillis()
-        val duration = previous?.let { it.endTimeMillis - it.startTimeMillis }?.takeIf { it > 0L }
-            ?: CapturePeriod.DAY.durationMillis!!
+        val last = previous?.endCondition
+        val duration = if (last is EndCondition.Timed && last.fromDuration) {
+            (last.until - previous.startTimeMillis).takeIf { it > 0 && it % 1000L == 0L }
+        } else null
+        val span = duration ?: CapturePeriod.DAYS.unitMillis
+        val durationFormat = CapturePeriod.fromDuration(span)
+        val number = DecimalFormat("0")
+        durationEdit.setText(number.format(span / durationFormat.unitMillis))
+        durationUnit.setSelection(durationFormat.ordinal)
+        countEdit.setText(number.format((last as? EndCondition.Count)?.photos ?: 300))
         startNow.isChecked = true
         startTimeEdit.setText(TimeUtils.formatDisplay(start))
-        periodSpinner.setSelection(CapturePeriod.fromDuration(duration).ordinal)
-        endTimeEdit.setText(TimeUtils.formatDisplay(start + duration))
+        val futureDate = (last as? EndCondition.Timed)?.takeIf { !it.fromDuration && it.until > start }
+        endTimeEdit.setText(TimeUtils.formatDisplay(futureDate?.until ?: start + CapturePeriod.DAYS.unitMillis))
+        // Starting a new open-ended session always requires an explicit choice.
+        val selected = when {
+            last is EndCondition.Count -> EndMode.COUNT
+            futureDate != null -> EndMode.DATE_TIME
+            else -> EndMode.DURATION
+        }
+        modes.getValue(selected).isChecked = true
         val interval = previous?.intervalMillis?.takeIf { it > 0L } ?: CaptureInterval.HOURS.unitMillis
         val unit = CaptureInterval.fromMillis(interval)
         intervalEdit.setText((interval / unit.unitMillis).toString())
@@ -197,7 +261,8 @@ class SetupPanel(
     fun save(state: Bundle) {
         state.putStringArray(KEY_TEXTS, edits().map { it.text.toString() }.toTypedArray())
         state.putBoolean(KEY_START_LATER, startLater.isChecked)
-        state.putInt(KEY_PERIOD, periodSpinner.selectedItemPosition)
+        state.putString(KEY_MODE, mode().name)
+        state.putInt(KEY_PERIOD, durationUnit.selectedItemPosition)
         state.putInt(KEY_UNIT, intervalUnitSpinner.selectedItemPosition)
         state.putBoolean(KEY_BLACKOUT, blackoutCheck.isChecked)
         state.putLong(KEY_MEASURED_BYTES, measuredBytes)
@@ -210,7 +275,9 @@ class SetupPanel(
         update {
             if (state.getBoolean(KEY_START_LATER)) startLater.isChecked = true else startNow.isChecked = true
             edits().zip(texts).forEach { (edit, text) -> edit.setText(text) }
-            periodSpinner.setSelection(state.getInt(KEY_PERIOD))
+            val selected = EndMode.entries.firstOrNull { it.name == state.getString(KEY_MODE) }
+            modes.getValue(selected ?: EndMode.DURATION).isChecked = true
+            durationUnit.setSelection(state.getInt(KEY_PERIOD))
             intervalUnitSpinner.setSelection(state.getInt(KEY_UNIT))
             blackoutCheck.isChecked = state.getBoolean(KEY_BLACKOUT)
             measuredBytes = state.getLong(KEY_MEASURED_BYTES)
@@ -249,12 +316,7 @@ class SetupPanel(
         val now = TimeUtils.nowMillis()
         val start = startMillis(now)
             ?: return fail(startTimeEdit, activity.getString(R.string.validation_datetime_format))
-        val end = endMillis(start)
-            ?: return fail(endTimeEdit, activity.getString(R.string.validation_datetime_format))
-        val endField = if (period() == CapturePeriod.CUSTOM) endTimeEdit else startTimeEdit
-        if (end < start) return fail(endField, activity.getString(R.string.validation_end_after_start))
-        if (end < now) return fail(endField, activity.getString(R.string.validation_end_future))
-        val interval = intervalMillis(end) ?: return fail(
+        val interval = intervalMillis() ?: return fail(
             intervalEdit,
             if (intervalUnit() == CaptureInterval.SECONDS) {
                 val range = CaptureInterval.secondsRange
@@ -263,6 +325,17 @@ class SetupPanel(
                 activity.getString(R.string.validation_interval_positive)
             }
         )
+        val condition = condition(start, interval) ?: return when (mode()) {
+            EndMode.DURATION -> fail(durationEdit, activity.getString(R.string.validation_duration))
+            EndMode.COUNT -> fail(countEdit, activity.getString(R.string.validation_count))
+            EndMode.DATE_TIME -> fail(endTimeEdit, activity.getString(R.string.validation_datetime_format))
+            EndMode.MANUAL -> fail(intervalEdit, activity.getString(R.string.validation_interval_positive))
+        }
+        if (condition is EndCondition.Timed) {
+            val endField = if (condition.fromDuration) durationEdit else endTimeEdit
+            if (condition.until < start) return fail(endField, activity.getString(R.string.validation_end_after_start))
+            if (condition.until < now) return fail(endField, activity.getString(R.string.validation_end_future))
+        }
         val quality = jpegQuality
             ?: return fail(jpegQualityEdit, activity.getString(R.string.validation_jpeg_quality))
         val minBattery = minBatteryEdit.text.toString().toIntOrNull()?.takeIf { it in 0..100 }
@@ -275,7 +348,7 @@ class SetupPanel(
         return SessionConfig(
             sessionId = sessionId,
             startTimeMillis = start,
-            endTimeMillis = end,
+            endCondition = condition,
             intervalMillis = interval,
             saveDirectory = File(storageManager.baseDirectory(), sessionId).absolutePath,
             jpegQuality = quality,
@@ -307,32 +380,17 @@ class SetupPanel(
     private fun refreshSummary() {
         val now = TimeUtils.nowMillis()
         val start = startMillis(now)
-        val end = start?.let { endMillis(it) }
-        val interval = end?.let { intervalMillis(it) }
-        val captures = if (start != null && end != null && interval != null && end >= maxOf(start, now)) {
-            SessionMath.estimateRemainingCaptures(start, end, interval, now)
-        } else {
-            null
-        }
-        val bytes = (captures ?: 0L) * bytesPerImage
-        estimateText.updateText(
-            if (captures == null) {
-                activity.getString(R.string.estimate_unavailable)
-            } else {
-                activity.getString(R.string.estimate_summary, captures, Formats.bytes(bytes))
-            }
+        val interval = intervalMillis()
+        val end = if (start != null && interval != null) condition(start, interval) else null
+        val valid = start != null && interval != null && end != null && !end.excludes(maxOf(start, now))
+        val estimate = if (valid) SessionText.estimate(activity, end, start, interval, now, bytesPerImage) else null
+        estimateText.updateText(estimate?.summary ?: activity.getString(R.string.estimate_unavailable))
+        val basis = activity.getString(
+            if (isMeasured()) R.string.estimate_basis_measured else R.string.estimate_basis_default,
+            Formats.bytes(bytesPerImage)
         )
-        scheduleText.updateText(
-            activity.getString(
-                R.string.estimate_schedule,
-                TimeUtils.formatDisplay(start),
-                TimeUtils.formatDisplay(end),
-                activity.getString(
-                    if (isMeasured()) R.string.estimate_basis_measured else R.string.estimate_basis_default,
-                    Formats.bytes(bytesPerImage)
-                )
-            )
-        )
+        scheduleText.updateText(estimate?.let { it.schedule + "\n" + basis } ?: "")
+        val bytes = estimate?.totalBytes ?: 0L
 
         val charging = BatteryUtils.isCharging(activity)
         showCheck(
@@ -374,17 +432,26 @@ class SetupPanel(
     private fun startMillis(now: Long): Long? =
         if (startNow.isChecked) now else TimeUtils.parseDisplay(startTimeEdit.text.toString())
 
-    private fun endMillis(start: Long): Long? =
-        period().durationMillis?.let { start + it } ?: TimeUtils.parseDisplay(endTimeEdit.text.toString())
-
-    private fun period(): CapturePeriod =
-        CapturePeriod.entries.getOrElse(periodSpinner.selectedItemPosition) { CapturePeriod.CUSTOM }
+    private fun condition(start: Long, interval: Long): EndCondition? = when (mode()) {
+        EndMode.DURATION -> CapturePeriod.entries.getOrNull(durationUnit.selectedItemPosition)
+            ?.endAt(start, durationEdit.text.toString().toLongOrNull())
+            ?.takeIf { it <= MAX_DATE && it <= Long.MAX_VALUE - interval }
+            ?.let { EndCondition.Timed(it, fromDuration = true) }
+        EndMode.DATE_TIME -> TimeUtils.parseDisplay(endTimeEdit.text.toString())
+            ?.takeIf { it <= Long.MAX_VALUE - interval }
+            ?.let { EndCondition.Timed(it, fromDuration = false) }
+        EndMode.COUNT -> countEdit.text.toString().toIntOrNull()?.takeIf { count ->
+            count > 0 && (SessionMath.lastSlot(start, interval, count) ?: Long.MAX_VALUE) <= MAX_DATE
+        }?.let { EndCondition.Count(it) }
+        EndMode.MANUAL -> EndCondition.Manual
+    }
 
     private fun intervalUnit(): CaptureInterval? =
         CaptureInterval.entries.getOrNull(intervalUnitSpinner.selectedItemPosition)
 
-    private fun intervalMillis(end: Long): Long? =
-        intervalUnit()?.toMillis(intervalEdit.text.toString().toLongOrNull())?.takeIf { end <= Long.MAX_VALUE - it }
+    private fun intervalMillis(): Long? =
+        intervalUnit()?.toMillis(intervalEdit.text.toString().toLongOrNull())?.takeIf { it <= MAX_DATE }
+
 
     private fun minFreeSpaceBytes(): Long? =
         minFreeSpaceEdit.text.toString().toDoubleOrNull()?.takeIf { it >= 0.0 }?.let { (it * 1_000_000_000L).toLong() }
@@ -402,7 +469,11 @@ class SetupPanel(
     private fun onFormChanged() {
         if (updating) return
         startTimeField.showIf(startLater.isChecked)
-        endTimeField.showIf(period() == CapturePeriod.CUSTOM)
+        val selected = mode()
+        durationControls.showIf(selected == EndMode.DURATION)
+        endTimeField.showIf(selected == EndMode.DATE_TIME)
+        countControls.showIf(selected == EndMode.COUNT)
+        manualNote.showIf(selected == EndMode.MANUAL)
         intervalLabel.updateText(
             if (intervalUnit() == CaptureInterval.SECONDS) {
                 val range = CaptureInterval.secondsRange
@@ -449,7 +520,9 @@ class SetupPanel(
         folderEdit,
         jpegQualityEdit,
         minBatteryEdit,
-        minFreeSpaceEdit
+        minFreeSpaceEdit,
+        durationEdit,
+        countEdit
     )
 
     private fun watchChanges() {
@@ -463,7 +536,7 @@ class SetupPanel(
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = onFormChanged()
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
-        periodSpinner.onItemSelectedListener = selection
+        durationUnit.onItemSelectedListener = selection
         intervalUnitSpinner.onItemSelectedListener = selection
         themeSpinner.setSelection(AppTheme.current(activity).ordinal)
         themeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -535,7 +608,10 @@ class SetupPanel(
         private const val DOZE_SAFE_INTERVAL_MILLIS = 10L * 60L * 1000L
         private const val KEY_TEXTS = "form_texts"
         private const val KEY_START_LATER = "form_start_later"
-        private const val KEY_PERIOD = "form_period"
+        // Dates in the form have four-digit years.
+        private const val MAX_DATE = 253_402_300_799_999L
+        private const val KEY_MODE = "form_end_mode"
+        private const val KEY_PERIOD = "form_duration_unit"
         private const val KEY_UNIT = "form_unit"
         private const val KEY_BLACKOUT = "form_blackout"
         private const val KEY_DETAILS = "form_details"

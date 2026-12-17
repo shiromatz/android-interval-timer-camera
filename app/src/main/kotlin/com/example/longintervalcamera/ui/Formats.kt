@@ -16,15 +16,23 @@ object Formats {
         else -> "$bytes B"
     }
 
+    fun duration(context: Context, millis: Long): String {
+        val seconds = millis / 1000L
+        val days = seconds / 86_400L
+        val time = java.lang.String.format(java.util.Locale.getDefault(), "%02d:%02d:%02d",
+            seconds / 3600L % 24, seconds / 60L % 60, seconds % 60)
+        return if (days > 0) context.getString(R.string.duration_days, days, time) else time
+    }
+
     fun interval(context: Context, intervalMillis: Long): String {
         val unit = CaptureInterval.fromMillis(intervalMillis)
         val value = intervalMillis / unit.unitMillis
-        return when (unit) {
-            CaptureInterval.HOURS -> context.getString(R.string.interval_hours, value)
-            CaptureInterval.MINUTES -> context.getString(R.string.interval_minutes, value)
-            CaptureInterval.SECONDS ->
-                context.resources.getQuantityString(R.plurals.interval_seconds, value.toInt(), value.toInt())
+        val label = when (unit) {
+            CaptureInterval.HOURS -> R.plurals.interval_hours
+            CaptureInterval.MINUTES -> R.plurals.interval_minutes
+            CaptureInterval.SECONDS -> R.plurals.interval_seconds
         }
+        return context.resources.getQuantityString(label, value.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), value)
     }
 
     fun countdown(context: Context, remainingMillis: Long): String =

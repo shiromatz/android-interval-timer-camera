@@ -34,8 +34,8 @@
 
     <string name="permission_required">Camera and notification permissions are required.</string>
     <string name="start_session_title">Start capture session</string>
-    <string name="start_session_message">Start: %1$s\nEnd: %2$s\nInterval: %3$s\nEstimated captures: %4$d\n\nA notification will be shown during capture. Device power-saving settings may delay captures.</string>
-    <string name="short_interval_notice">%2$s\n\nAllow about %1$s for images at %3$s each. Actual sizes vary.\n\nFor steadier timing, use blackout mode and keep the screen on.</string>
+    <string name="start_session_message">Interval %1$s\n%2$s\n%3$s\n\nA notification will be shown during capture. Device power-saving settings may delay captures.</string>
+    <string name="short_interval_notice">%1$s\n\nSize assumes %2$s per photo. For steadier timing, use blackout mode and keep the screen on.</string>
     <string name="one_second_warning">Taking a photo every second can heat up the device and drain the battery faster. If the camera is still capturing or saving a photo when the next shot is due, the app skips that shot.</string>
     <string name="short_interval_warning">Short intervals can heat up the device and drain the battery faster.</string>
     <string name="stop_session_title">Stop capture session?</string>
@@ -61,8 +61,14 @@
     <string name="battery_guidance_title">Long-running capture note</string>
     <string name="battery_guidance_message">This app performs scheduled capture over long periods.\n\nDevice power-saving features may delay or stop capture while the screen is off or the device is idle for a long time.\n\nFor stable operation, exclude this app from battery optimization and keep the device charging.</string>
 
-    <string name="interval_hours">%1$d hours</string>
-    <string name="interval_minutes">%1$d minutes</string>
+    <plurals name="interval_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="interval_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
     <plurals name="interval_seconds">
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>
@@ -76,7 +82,7 @@
     <string name="status_error">Stopped with error</string>
     <string name="status_stopped">Stopped</string>
 
-    <string name="blackout_status_details">Status: %1$s\nNext: %2$s\nCaptured: %3$d\nLast: %4$s\nResult: %5$s\n\nLong-press to close blackout screen</string>
+    <string name="blackout_status_details">Status: %1$s\nNext: %2$s\n%3$s\nLast: %4$s\nResult: %5$s\n\nLong-press to close blackout screen</string>
     <string name="blackout_capturing">Capturing</string>
     <string name="blackout_close_title">Close blackout screen?</string>
     <string name="blackout_close_message">The capture session will continue.</string>
@@ -97,7 +103,7 @@
     <string name="folder_delete_failed">Could not delete.</string>
 
     <string name="notification_channel_description">LongIntervalCamera capture session status</string>
-    <string name="notification_status_text">Next capture: %1$s / Captured: %2$d</string>
+    <string name="notification_status_text">Next capture: %1$s / %2$s</string>
     <string name="notification_title">LongIntervalCamera %1$s</string>
 
     <string name="button_open_app_settings">Open app settings</string>
@@ -129,16 +135,41 @@
         <item>1 day</item>
         <item>1 week</item>
         <item>30 days</item>
-        <item>Set end date/time</item>
     </string-array>
+    <string-array name="duration_units">
+        <item>Seconds</item>
+        <item>Minutes</item>
+        <item>Hours</item>
+        <item>Days</item>
+    </string-array>
+    <string name="label_end_condition">End condition</string>
+    <string name="mode_duration">Duration</string>
+    <string name="mode_date">End date</string>
+    <string name="mode_count">Count</string>
+    <string name="mode_manual">Manual</string>
+    <string name="label_target_count">Photos to save</string>
+    <string name="count_preset">%1$d</string>
+    <string name="validation_duration">Enter a positive whole duration that fits the date range.</string>
+    <string name="validation_count">Enter a positive whole photo count that fits the date range.</string>
+    <string name="duration_days">%1$d d %2$s</string>
+    <string name="count_summary">Photos to save: %1$d · About %2$s</string>
+    <string name="count_schedule">%1$s to %2$s (minimum %3$s)\nSkipped or failed shots may delay the finish.</string>
+    <string name="manual_rate">Photos per hour: ~%1$s · About %2$s</string>
+    <string name="manual_start">Start %1$s</string>
+    <string name="manual_notice">Capture continues until you stop it. Keep an eye on free space.</string>
+    <string name="manual_saved">Manual stop · Saved: %1$d</string>
+    <string name="remaining_count">Remaining: %1$d</string>
+    <string name="remaining_eta">%1$s · Estimated finish %2$s</string>
+    <string name="pause_failures">Paused after repeated failures. Check the camera and available storage.</string>
+    <string name="pause_uncertain">The last photo may have been saved. Check your photos before resuming.</string>
     <string name="new_session">New session</string>
     <string name="label_start">Start</string>
     <string name="start_now">Now</string>
     <string name="start_later">Set date/time</string>
     <string name="label_period">Duration</string>
-    <string name="estimate_summary">About %1$d photos, %2$s</string>
-    <string name="estimate_schedule">%1$s to %2$s\n%3$s</string>
-    <string name="estimate_unavailable">Check the date/time and interval</string>
+    <string name="estimate_summary">Estimated photos: %1$d · %2$s</string>
+    <string name="estimate_schedule">%1$s to %2$s (%3$s)</string>
+    <string name="estimate_unavailable">Check the start, interval, and end condition</string>
     <string name="device_check">Device check</string>
     <string name="check_charging">Charging (%1$d%%)</string>
     <string name="check_not_charging">Not charging (%1$d%%). Keep the device plugged in for long sessions.</string>
@@ -151,12 +182,12 @@
     <string name="details_hide">Hide advanced settings</string>
     <string name="folder_auto_hint">Automatic (start date/time)</string>
     <string name="previous_session">Previous session</string>
-    <string name="previous_session_summary">%1$s, %2$d photos</string>
+    <string name="previous_session_summary">%1$s · Saved: %2$d</string>
     <string name="button_images">Photos</string>
     <string name="button_end_session">End session</string>
     <string name="active_until">Until %1$s</string>
     <string name="active_paused_hint">Resume to continue from the next scheduled capture.</string>
-    <string name="active_count">%1$d of %2$d photos</string>
+    <string name="active_count">Saved: %1$d of %2$d</string>
     <string name="active_missed">Missed: %1$d</string>
     <string name="active_latest">%1$s  %2$s</string>
     <string name="active_device">Battery %1$d%% (%2$s), %3$s free</string>

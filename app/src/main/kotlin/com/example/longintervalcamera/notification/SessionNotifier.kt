@@ -54,6 +54,11 @@ class SessionNotifier(private val context: Context) {
         )
     }
 
+    fun showPauseAlert(config: SessionConfig) = showAlert(
+        title = context.getString(R.string.status_paused),
+        text = SessionText.result(context, config.lastResult)
+    )
+
     fun showInterruptedByReboot(config: SessionConfig) = showAlert(
         title = context.getString(R.string.notification_interrupted_title),
         text = SessionText.resultWithHint(context, config.lastResult)
@@ -63,12 +68,14 @@ class SessionNotifier(private val context: Context) {
 
     fun ongoing(config: SessionConfig): Notification {
         val text = if (config.status == SessionStatus.PAUSED) {
-            context.getString(R.string.notification_captured_count, config.capturedCount)
+            if (config.pauseWarning) {
+                SessionText.result(context, config.lastResult)
+            } else SessionText.saved(context, config)
         } else {
             context.getString(
                 R.string.notification_status_text,
                 TimeUtils.formatDisplay(config.nextCaptureTimeMillis, CaptureInterval.isShort(config.intervalMillis)),
-                config.capturedCount
+                SessionText.saved(context, config)
             )
         }
         val builder = Notification.Builder(context, ONGOING_CHANNEL_ID)

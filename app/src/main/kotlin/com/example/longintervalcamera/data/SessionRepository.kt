@@ -8,10 +8,15 @@ class SessionRepository(context: Context) {
 
     fun getSession(): SessionConfig? {
         val sessionId = prefs.getString(KEY_SESSION_ID, null) ?: return null
+        val start = prefs.getLong(KEY_START_TIME, 0L)
+        val condition = EndCondition.restore(
+            prefs.getString(KEY_MODE, null), start, prefs.getLongOrNull(KEY_END_TIME),
+            prefs.getInt(KEY_TARGET, 0)
+        ) ?: return null
         return SessionConfig(
             sessionId = sessionId,
-            startTimeMillis = prefs.getLong(KEY_START_TIME, 0L),
-            endTimeMillis = prefs.getLong(KEY_END_TIME, 0L),
+            startTimeMillis = start,
+            endCondition = condition,
             intervalMillis = prefs.getLong(KEY_INTERVAL, 0L),
             saveDirectory = prefs.getString(KEY_SAVE_DIRECTORY, "") ?: "",
             jpegQuality = prefs.getInt(KEY_JPEG_QUALITY, 90),
@@ -27,7 +32,10 @@ class SessionRepository(context: Context) {
             lastResult = prefs.getString(KEY_LAST_RESULT, null),
             runningStartedTimeMillis = prefs.getLongOrNull(KEY_RUNNING_STARTED),
             consecutiveCameraFailures = prefs.getInt(KEY_CAMERA_FAILURES, 0),
-            missedCount = prefs.getInt(KEY_MISSED_COUNT, 0)
+            missedCount = prefs.getInt(KEY_MISSED_COUNT, 0),
+            consecutiveFailures = prefs.getInt(KEY_FAILURE_COUNT, 0),
+            failuresSince = prefs.getLongOrNull(KEY_FAILURE_START),
+            pendingFinalShot = prefs.getBoolean(KEY_PENDING_FINAL, false)
         )
     }
 
@@ -36,7 +44,12 @@ class SessionRepository(context: Context) {
         prefs.edit()
             .putString(KEY_SESSION_ID, config.sessionId)
             .putLong(KEY_START_TIME, config.startTimeMillis)
-            .putLong(KEY_END_TIME, config.endTimeMillis)
+            .putString(KEY_MODE, config.endCondition.mode.name)
+            .putNullableLong(KEY_END_TIME, (config.endCondition as? EndCondition.Timed)?.until)
+            .apply {
+                val condition = config.endCondition
+                if (condition is EndCondition.Count) putInt(KEY_TARGET, condition.photos) else remove(KEY_TARGET)
+            }
             .putLong(KEY_INTERVAL, config.intervalMillis)
             .putString(KEY_SAVE_DIRECTORY, config.saveDirectory)
             .putInt(KEY_JPEG_QUALITY, config.jpegQuality)
@@ -51,6 +64,9 @@ class SessionRepository(context: Context) {
             .putNullableLong(KEY_RUNNING_STARTED, config.runningStartedTimeMillis)
             .putInt(KEY_CAMERA_FAILURES, config.consecutiveCameraFailures)
             .putInt(KEY_MISSED_COUNT, config.missedCount)
+            .putInt(KEY_FAILURE_COUNT, config.consecutiveFailures)
+            .putNullableLong(KEY_FAILURE_START, config.failuresSince)
+            .putBoolean(KEY_PENDING_FINAL, config.pendingFinalShot)
             .commit()
     }
 
@@ -81,6 +97,11 @@ class SessionRepository(context: Context) {
         private const val KEY_SESSION_ID = "session_id"
         private const val KEY_START_TIME = "start_time"
         private const val KEY_END_TIME = "end_time"
+        private const val KEY_MODE = "end_mode"
+        private const val KEY_TARGET = "target_photos"
+        private const val KEY_FAILURE_COUNT = "consecutive_failures"
+        private const val KEY_FAILURE_START = "failures_since"
+        private const val KEY_PENDING_FINAL = "pending_final"
         private const val KEY_INTERVAL = "interval"
         private const val KEY_SAVE_DIRECTORY = "save_directory"
         private const val KEY_JPEG_QUALITY = "jpeg_quality"

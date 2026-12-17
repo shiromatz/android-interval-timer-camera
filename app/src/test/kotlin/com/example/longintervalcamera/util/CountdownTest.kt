@@ -22,10 +22,11 @@ class CountdownTest {
     }
 
     @Test
-    fun periodsRoundTripAndFallBackToCustom() {
-        CapturePeriod.entries.forEach { period ->
-            period.durationMillis?.let { assertEquals(period, CapturePeriod.fromDuration(it)) }
-        }
-        assertEquals(CapturePeriod.CUSTOM, CapturePeriod.fromDuration(90L * minute))
+    fun durationsUseWholeUnitsAndPreserveSeconds() {
+        assertEquals(CapturePeriod.MINUTES, CapturePeriod.fromDuration(90L * minute))
+        assertEquals(CapturePeriod.DAYS, CapturePeriod.fromDuration(7 * 24 * hour))
+        assertEquals(64_000L, CapturePeriod.SECONDS.endAt(1_000L, 63L))
+        assertEquals(null, CapturePeriod.HOURS.endAt(0L, Long.MAX_VALUE))
+        assertEquals(null, CapturePeriod.MINUTES.endAt(0L, 0L))
     }
 }

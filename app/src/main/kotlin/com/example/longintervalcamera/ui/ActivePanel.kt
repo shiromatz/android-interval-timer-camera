@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import com.example.longintervalcamera.R
 import com.example.longintervalcamera.data.CaptureResult
+import com.example.longintervalcamera.data.EndCondition
 import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionStatus
 import com.example.longintervalcamera.storage.ImageStorageManager
@@ -87,11 +88,12 @@ class ActivePanel(
     fun refresh(config: SessionConfig) {
         val short = CaptureInterval.isShort(config.intervalMillis)
         statusText.updateText(SessionText.status(activity, config.status))
-        untilText.updateText(activity.getString(R.string.active_until, TimeUtils.formatDisplay(config.endTimeMillis)))
+        val end = config.endCondition
 
         val paused = config.status == SessionStatus.PAUSED
         nextLabel.updateText(
-            activity.getString(if (paused) R.string.active_paused_hint else R.string.label_next_capture)
+            if (paused && config.pauseWarning) SessionText.result(activity, config.lastResult)
+            else activity.getString(if (paused) R.string.active_paused_hint else R.string.label_next_capture)
         )
         countdownText.showIf(!paused)
         nextTimeText.showIf(!paused)
@@ -105,13 +107,26 @@ class ActivePanel(
         )
         nextTimeText.updateText(TimeUtils.formatDisplay(next, short))
 
-        val total = SessionMath.estimateCaptureCount(
-            config.startTimeMillis,
-            config.endTimeMillis,
-            config.intervalMillis
+        val total = end.estimate(config.startTimeMillis, config.intervalMillis, config.startTimeMillis)
+        val details = when (end) {
+            is EndCondition.Timed -> activity.getString(
+                R.string.active_until, TimeUtils.formatDisplay(end.until, short || end.until % 60_000L != 0L)
+            )
+            is EndCondition.Count -> {
+                val remaining = (end.photos - config.capturedCount).coerceAtLeast(0)
+                val eta = if (!paused && next != null) SessionMath.lastSlot(next, config.intervalMillis, remaining) else null
+                val left = activity.getString(R.string.remaining_count, remaining)
+                if (eta == null) left else activity.getString(R.string.remaining_eta, left, TimeUtils.formatDisplay(eta, true))
+            }
+            EndCondition.Manual -> activity.getString(R.string.manual_notice)
+        }
+        untilText.updateText(details)
+        countText.updateText(
+            if (total == null) activity.getString(R.string.notification_captured_count, config.capturedCount)
+            else activity.getString(R.string.active_count, config.capturedCount, total)
         )
-        countText.updateText(activity.getString(R.string.active_count, config.capturedCount, total))
-        progress.progress = if (total > 0L) (config.capturedCount * 1_000L / total).toInt() else 0
+        progress.showIf(total != null)
+        if (total != null && total > 0L) progress.progress = (config.capturedCount * 1_000L / total).toInt()
         missedText.updateText(activity.getString(R.string.active_missed, config.missedCount))
         missedText.setTextColor(
             activity.getColor(if (config.missedCount > 0) R.color.warning else R.color.text_secondary)
@@ -135,7 +150,8 @@ class ActivePanel(
     private fun refreshLatest(config: SessionConfig, short: Boolean) {
         val result = CaptureResult.entries.firstOrNull { it.name == config.lastResult }
         val missed = result?.isMissedCapture == true
-        latestText.showIf(config.lastResult != null)
+        // Pause warnings already replace the countdown at the top of the panel.
+        latestText.showIf(config.lastResult != null && !(config.status == SessionStatus.PAUSED && config.pauseWarning))
         val text = SessionText.resultWithHint(activity, config.lastResult)
         // Other results, such as pausing, did not happen at the last capture time.
         val attempted = result == CaptureResult.SUCCESS || (missed && result != CaptureResult.SKIPPED_LOW_BATTERY)

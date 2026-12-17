@@ -11,6 +11,7 @@ import android.os.SystemClock
 import com.example.longintervalcamera.camera.CameraCaptureOutcome
 import com.example.longintervalcamera.camera.CameraCaptureManager
 import com.example.longintervalcamera.data.CaptureResult
+import com.example.longintervalcamera.data.EndCondition
 import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
@@ -71,6 +72,10 @@ class CaptureForegroundService : Service() {
         }
         startForegroundSafely(current)
         if (action == ACTION_START || action == ACTION_RESUME) notifier.clearAlert()
+        if (current.targetReached) {
+            completeSession(current, TimeUtils.nowMillis())
+            return START_NOT_STICKY
+        }
 
         when (action) {
             ACTION_START -> handleStart(current)
@@ -102,7 +107,12 @@ class CaptureForegroundService : Service() {
     private fun handleStart(config: SessionConfig) {
         if (config.status == SessionStatus.RUNNING) {
             // After a process restart we cannot know if the in-flight image was saved.
-            if (captureJob?.isActive != true) handleResume(config)
+            if (captureJob?.isActive == true) return
+            if (config.pendingFinalShot) {
+                pause(config, SessionConfig.RESULT_UNCERTAIN)
+            } else {
+                handleResume(config)
+            }
             return
         }
         cancelPending()
@@ -113,13 +123,13 @@ class CaptureForegroundService : Service() {
     private fun handleResume(config: SessionConfig) {
         cancelPending()
         val now = TimeUtils.nowMillis()
-        if (now > config.endTimeMillis) {
+        if (config.targetReached || config.endCondition.excludes(now)) {
             completeSession(config, now)
             return
         }
         val base = config.nextCaptureTimeMillis ?: config.startTimeMillis
         val next = SessionMath.firstSlotAfter(base, config.intervalMillis, now)
-        if (next > config.endTimeMillis) {
+        if (config.endCondition.excludes(next)) {
             completeSession(config, now)
             return
         }
@@ -127,6 +137,8 @@ class CaptureForegroundService : Service() {
             status = SessionStatus.WAITING,
             nextCaptureTimeMillis = next,
             runningStartedTimeMillis = null,
+            consecutiveFailures = if (config.status == SessionStatus.PAUSED) 0 else config.consecutiveFailures,
+            failuresSince = if (config.status == SessionStatus.PAUSED) null else config.failuresSince,
             lastResult = SessionConfig.RESULT_RESUMED
         )
         repository.saveSession(updated)
@@ -158,6 +170,10 @@ class CaptureForegroundService : Service() {
     private fun handlePause() {
         // The photo it waited for may have been the last one of the session.
         val config = repository.getSession()?.takeIf { it.status.isUnfinished } ?: return
+        pause(config, if (config.pendingFinalShot) SessionConfig.RESULT_UNCERTAIN else CaptureResult.SESSION_PAUSED.name)
+    }
+
+    private fun pause(config: SessionConfig, reason: String) {
         cancelPending()
         logger.append(
             config = config,
@@ -168,13 +184,10 @@ class CaptureForegroundService : Service() {
             batteryPercent = BatteryUtils.batteryPercent(this),
             freeSpaceBytes = StorageUtils.freeSpaceBytes(storageManager.sessionDirectory(config))
         )
-        val updated = config.copy(
-            status = SessionStatus.PAUSED,
-            runningStartedTimeMillis = null,
-            lastResult = CaptureResult.SESSION_PAUSED.name
-        )
+        val updated = config.paused(reason)
         repository.saveSession(updated)
         notifier.updateOngoing(updated)
+        if (reason != CaptureResult.SESSION_PAUSED.name) notifier.showPauseAlert(updated)
         stopForeground(STOP_FOREGROUND_DETACH)
         stopSelf()
     }
@@ -243,12 +256,15 @@ class CaptureForegroundService : Service() {
         val scheduledTimeMillis = slot.wallTime
         val short = CaptureInterval.isShort(config.intervalMillis)
         val now = TimeUtils.nowMillis()
-        if (scheduledTimeMillis > config.endTimeMillis || now - config.endTimeMillis > config.intervalMillis) {
+        val end = config.endCondition
+        if (config.targetReached || end.excludes(scheduledTimeMillis) ||
+            (end is EndCondition.Timed && now - end.until > config.intervalMillis)
+        ) {
             completeSession(config, now)
             return
         }
 
-        val runningConfig = config.copy(
+        var runningConfig = config.copy(
             status = SessionStatus.RUNNING,
             nextCaptureTimeMillis = scheduledTimeMillis,
             runningStartedTimeMillis = now
@@ -272,11 +288,7 @@ class CaptureForegroundService : Service() {
                 batteryPercent = batteryPercent,
                 freeSpaceBytes = freeSpaceBytes
             )
-            val afterSkip = runningConfig.copy(
-                runningStartedTimeMillis = null,
-                lastResult = CaptureResult.SKIPPED_LOW_BATTERY.name,
-                missedCount = runningConfig.missedCount + 1
-            )
+            val afterSkip = runningConfig.afterAttempt(CaptureResult.SKIPPED_LOW_BATTERY, actualTime, actualTime)
             scheduleAfterAttempt(afterSkip, slot)
             return
         }
@@ -311,7 +323,14 @@ class CaptureForegroundService : Service() {
                 },
                 jpegQuality = runningConfig.jpegQuality,
                 keepBound = short,
-                onRequested = { shotJob = captureJob }
+                onRequested = {
+                    // Only the final request needs a durable marker between request and accounting.
+                    if (runningConfig.lastShot) {
+                        runningConfig = runningConfig.copy(pendingFinalShot = true)
+                        repository.saveSession(runningConfig)
+                    }
+                    shotJob = captureJob
+                }
             )
         } ?: CameraCaptureOutcome(
             result = CaptureResult.FAILED_CAPTURE,
@@ -337,30 +356,15 @@ class CaptureForegroundService : Service() {
         }
         if (repository.getSession() != runningConfig) return
 
-        val cameraFailures = if (outcome.result == CaptureResult.FAILED_CAMERA_INIT) {
-            runningConfig.consecutiveCameraFailures + 1
-        } else {
-            0
+        val finishedAt = TimeUtils.nowMillis()
+        val updated = runningConfig.afterAttempt(outcome.result, actualTime, finishedAt)
+        if (updated.targetReached) {
+            completeSession(updated, finishedAt)
+            return
         }
-
-        val capturedCount = if (outcome.result == CaptureResult.SUCCESS) {
-            runningConfig.capturedCount + 1
-        } else {
-            runningConfig.capturedCount
-        }
-
         val shouldStopForSaveFailure =
             outcome.result == CaptureResult.FAILED_SAVE && freeSpaceAfterCapture < runningConfig.minFreeSpaceBytes
-        val shouldStopForCameraFailure = cameraFailures >= MAX_CAMERA_FAILURES
-
-        val updated = runningConfig.copy(
-            capturedCount = capturedCount,
-            lastCaptureTimeMillis = actualTime,
-            lastResult = outcome.result.name,
-            runningStartedTimeMillis = null,
-            consecutiveCameraFailures = cameraFailures,
-            missedCount = runningConfig.missedCount + if (outcome.result.isMissedCapture) 1 else 0
-        )
+        val shouldStopForCameraFailure = updated.consecutiveCameraFailures >= MAX_CAMERA_FAILURES
 
         if (shouldStopForSaveFailure || shouldStopForCameraFailure) {
             val stopped = updated.copy(
@@ -372,7 +376,12 @@ class CaptureForegroundService : Service() {
             return
         }
 
-        scheduleAfterAttempt(updated, slot)
+        when {
+            runningConfig.pendingFinalShot && outcome.errorType == "CaptureTimeout" ->
+                pause(updated, SessionConfig.RESULT_UNCERTAIN)
+            updated.needsFailurePause(finishedAt) -> pause(updated, SessionConfig.RESULT_FAILURE_PAUSE)
+            else -> scheduleAfterAttempt(updated, slot)
+        }
     }
 
     private fun scheduleAfterAttempt(config: SessionConfig, previous: Slot) {
@@ -382,7 +391,7 @@ class CaptureForegroundService : Service() {
         } else {
             slotAt(SessionMath.nextScheduledAfter(previous.wallTime, config.intervalMillis, now))
         }
-        if (next.wallTime > config.endTimeMillis) {
+        if (config.endCondition.excludes(next.wallTime)) {
             completeSession(config, now)
             return
         }

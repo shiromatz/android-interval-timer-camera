@@ -21,6 +21,7 @@ import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
 import com.example.longintervalcamera.logging.CaptureLogger
+import com.example.longintervalcamera.notification.SessionNotifier
 import com.example.longintervalcamera.scheduler.CaptureAlarmScheduler
 import com.example.longintervalcamera.service.CaptureForegroundService
 import com.example.longintervalcamera.storage.ImageStorageManager
@@ -29,6 +30,7 @@ import com.example.longintervalcamera.ui.ActivePanel
 import com.example.longintervalcamera.ui.FileIntents
 import com.example.longintervalcamera.ui.Formats
 import com.example.longintervalcamera.ui.ImageLoader
+import com.example.longintervalcamera.ui.SessionText
 import com.example.longintervalcamera.ui.SetupPanel
 import com.example.longintervalcamera.ui.column
 import com.example.longintervalcamera.ui.dp
@@ -219,35 +221,21 @@ class MainActivity : android.app.Activity() {
     }
 
     private fun confirmStart(config: SessionConfig) {
-        val captures = SessionMath.estimateRemainingCaptures(
-            config.startTimeMillis,
-            config.endTimeMillis,
-            config.intervalMillis,
-            TimeUtils.nowMillis()
+        val estimate = SessionText.estimate(
+            this, config.endCondition, config.startTimeMillis, config.intervalMillis,
+            TimeUtils.nowMillis(), setup.bytesPerImage
         )
         val summary = getString(
-            R.string.start_session_message,
-            TimeUtils.formatDisplay(config.startTimeMillis),
-            TimeUtils.formatDisplay(config.endTimeMillis),
-            Formats.interval(this, config.intervalMillis),
-            captures
+            R.string.start_session_message, Formats.interval(this, config.intervalMillis),
+            estimate.summary, estimate.schedule
         )
-        val message = if (CaptureInterval.isShort(config.intervalMillis)) {
-            val warning = if (config.intervalMillis == CaptureInterval.SECONDS.unitMillis) {
-                R.string.one_second_warning
-            } else {
-                R.string.short_interval_warning
+        val message = buildString {
+            append(summary)
+            if (estimate.totalBytes == null) append("\n\n" + getString(R.string.manual_notice))
+            if (CaptureInterval.isShort(config.intervalMillis)) {
+                val warning = if (config.intervalMillis == 1_000L) R.string.one_second_warning else R.string.short_interval_warning
+                append("\n\n" + getString(R.string.short_interval_notice, getString(warning), Formats.bytes(setup.bytesPerImage)))
             }
-            val perImage = setup.bytesPerImage
-            val size = Formats.bytes(captures * perImage)
-            summary + "\n\n" + getString(
-                R.string.short_interval_notice,
-                size,
-                getString(warning),
-                Formats.bytes(perImage)
-            )
-        } else {
-            summary
         }
 
         AlertDialog.Builder(this)
@@ -306,7 +294,7 @@ class MainActivity : android.app.Activity() {
             config = config,
             scheduledTimeMillis = scheduled,
             actualTimeMillis = now,
-            result = CaptureResult.FAILED_CAPTURE,
+            result = if (config.pendingFinalShot) CaptureResult.SESSION_PAUSED else CaptureResult.FAILED_CAPTURE,
             file = null,
             batteryPercent = battery,
             freeSpaceBytes = freeSpace,
@@ -315,7 +303,8 @@ class MainActivity : android.app.Activity() {
         )
 
         val next = SessionMath.nextScheduledAfter(scheduled, config.intervalMillis, now)
-        val recovered = if (now > config.endTimeMillis || next > config.endTimeMillis) {
+        val failed = config.afterAttempt(CaptureResult.FAILED_CAPTURE, scheduled, now)
+        val recovered = if (config.targetReached || config.endCondition.excludes(next)) {
             logger.append(
                 config = config,
                 scheduledTimeMillis = config.nextCaptureTimeMillis,
@@ -325,7 +314,7 @@ class MainActivity : android.app.Activity() {
                 batteryPercent = battery,
                 freeSpaceBytes = freeSpace,
                 errorType = "StaleRunningRecovery",
-                errorMessage = "Session end time had passed during recovery"
+                errorMessage = "Session ended during recovery"
             )
             config.copy(
                 status = SessionStatus.COMPLETED,
@@ -336,17 +325,24 @@ class MainActivity : android.app.Activity() {
                 CaptureAlarmScheduler(this).cancel()
             }
         } else {
-            val canResume = !CaptureInterval.isShort(config.intervalMillis) || hasRequiredPermissions()
-            config.copy(
-                status = if (canResume) SessionStatus.WAITING else SessionStatus.PAUSED,
-                nextCaptureTimeMillis = next,
-                runningStartedTimeMillis = null,
-                lastResult = CaptureResult.FAILED_CAPTURE.name,
-                missedCount = config.missedCount + 1
-            )
+            when {
+                config.pendingFinalShot -> config.paused(SessionConfig.RESULT_UNCERTAIN)
+                failed.needsFailurePause(now) -> failed.paused(SessionConfig.RESULT_FAILURE_PAUSE)
+                else -> {
+                    val canResume = !CaptureInterval.isShort(config.intervalMillis) || hasRequiredPermissions()
+                    failed.copy(
+                        status = if (canResume) SessionStatus.WAITING else SessionStatus.PAUSED,
+                        nextCaptureTimeMillis = next
+                    )
+                }
+            }
         }
 
         repository.saveSession(recovered)
+        if (recovered.status == SessionStatus.PAUSED && recovered.pauseWarning) {
+            CaptureAlarmScheduler(this).cancel()
+            SessionNotifier(this).showPauseAlert(recovered)
+        }
         if (recovered.status == SessionStatus.WAITING) {
             if (CaptureInterval.isShort(recovered.intervalMillis)) {
                 CaptureForegroundService.start(this)
