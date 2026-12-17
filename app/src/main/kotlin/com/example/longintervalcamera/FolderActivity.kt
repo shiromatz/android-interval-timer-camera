@@ -292,6 +292,6 @@ class FolderActivity : Activity() {
         const val EXTRA_SESSION_ID = "session_id"
         private const val COLUMNS = 3
         private const val SCRIM_COLOR = 0x99000000.toInt()
-        private const val SELECTED_COLOR = 0x992563EB.toInt()
+        private const val SELECTED_COLOR = 0x9915803D.toInt()
     }
 }

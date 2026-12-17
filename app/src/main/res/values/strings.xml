@@ -2,29 +2,12 @@
 <resources>
     <string name="app_name">LongIntervalCamera</string>
 
-    <string-array name="interval_units">
-        <item>hr</item>
-        <item>min</item>
-        <item>sec</item>
-    </string-array>
-
-    <string name="label_start_datetime">Start date/time</string>
-    <string name="label_end_datetime">End date/time</string>
-    <string name="label_capture_interval">Capture interval</string>
-    <string name="label_capture_interval_seconds">Capture interval (%1$d–%2$d)</string>
     <string name="label_jpeg_quality">JPEG quality</string>
-    <string name="label_save_folder_name">Save folder name</string>
-    <string name="label_min_battery_percent">Minimum battery</string>
-    <string name="label_min_free_space_gb">Minimum free space (GB)</string>
-    <string name="label_blackout_mode">Blackout mode</string>
-    <string name="label_next_capture">Next capture</string>
 
     <string name="button_start_capture">Start capture</string>
     <string name="button_pause">Pause</string>
     <string name="button_resume">Resume</string>
     <string name="button_stop">Stop</string>
-    <string name="button_blackout_display">Blackout display</string>
-    <string name="button_show_log">Show log</string>
     <string name="button_open_latest_image">Open latest image</string>
     <string name="button_start">Start</string>
     <string name="button_cancel">Cancel</string>
@@ -34,21 +17,10 @@
 
     <string name="permission_required">Camera and notification permissions are required.</string>
     <string name="start_session_title">Start capture session</string>
-    <string name="start_session_message">Interval %1$s\n%2$s\n%3$s\n\nA notification will be shown during capture. Device power-saving settings may delay captures.</string>
-    <string name="short_interval_notice">%1$s\n\nSize assumes %2$s per photo. For steadier timing, use blackout mode and keep the screen on.</string>
     <string name="one_second_warning">Taking a photo every second can heat up the device and drain the battery faster. If the camera is still capturing or saving a photo when the next shot is due, the app skips that shot.</string>
     <string name="short_interval_warning">Short intervals can heat up the device and drain the battery faster.</string>
     <string name="stop_session_title">Stop capture session?</string>
     <string name="stop_session_message">Captured images and logs will remain after stopping.</string>
-
-    <string name="validation_datetime_format">Use yyyy-MM-dd HH:mm for date/time.</string>
-    <string name="validation_end_after_start">End date/time must be after start date/time.</string>
-    <string name="validation_end_future">End date/time must be in the future.</string>
-    <string name="validation_interval_positive">Enter a whole number of 1 or more for the capture interval.</string>
-    <string name="validation_interval_seconds">Enter the interval in seconds (%1$d–%2$d). For longer intervals, select minutes or hours.</string>
-    <string name="validation_jpeg_quality">JPEG quality must be between 1 and 100.</string>
-    <string name="validation_battery">Minimum battery must be between 0 and 100.</string>
-    <string name="validation_free_space">Minimum free space must be 0 or greater.</string>
 
     <string name="no_log">No log yet.</string>
     <string name="no_image_app">No app was found to open the image.</string>
@@ -130,84 +102,33 @@
     <string name="notification_error_title">Capture stopped with an error</string>
     <string name="notification_interrupted_title">Capture was interrupted</string>
 
-    <string-array name="capture_periods">
-        <item>1 hour</item>
-        <item>1 day</item>
-        <item>1 week</item>
-        <item>30 days</item>
-    </string-array>
-    <string-array name="duration_units">
-        <item>Seconds</item>
-        <item>Minutes</item>
-        <item>Hours</item>
-        <item>Days</item>
-    </string-array>
-    <string name="label_end_condition">End condition</string>
     <string name="mode_duration">Duration</string>
-    <string name="mode_date">End date</string>
-    <string name="mode_count">Count</string>
     <string name="mode_manual">Manual</string>
     <string name="label_target_count">Photos to save</string>
-    <string name="count_preset">%1$d</string>
-    <string name="validation_duration">Enter a positive whole duration that fits the date range.</string>
-    <string name="validation_count">Enter a positive whole photo count that fits the date range.</string>
     <string name="duration_days">%1$d d %2$s</string>
-    <string name="count_summary">Photos to save: %1$d · About %2$s</string>
-    <string name="count_schedule">%1$s to %2$s (minimum %3$s)\nSkipped or failed shots may delay the finish.</string>
-    <string name="manual_rate">Photos per hour: ~%1$s · About %2$s</string>
-    <string name="manual_start">Start %1$s</string>
     <string name="manual_notice">Capture continues until you stop it. Keep an eye on free space.</string>
     <string name="manual_saved">Manual stop · Saved: %1$d</string>
     <string name="remaining_count">Remaining: %1$d</string>
-    <string name="remaining_eta">%1$s · Estimated finish %2$s</string>
     <string name="pause_failures">Paused after repeated failures. Check the camera and available storage.</string>
     <string name="pause_uncertain">The last photo may have been saved. Check your photos before resuming.</string>
     <string name="new_session">New session</string>
-    <string name="label_start">Start</string>
     <string name="start_now">Now</string>
     <string name="start_later">Set date/time</string>
-    <string name="label_period">Duration</string>
-    <string name="estimate_summary">Estimated photos: %1$d · %2$s</string>
-    <string name="estimate_schedule">%1$s to %2$s (%3$s)</string>
-    <string name="estimate_unavailable">Check the start, interval, and end condition</string>
-    <string name="device_check">Device check</string>
-    <string name="check_charging">Charging (%1$d%%)</string>
     <string name="check_not_charging">Not charging (%1$d%%). Keep the device plugged in for long sessions.</string>
-    <string name="check_storage_ok">%1$s free</string>
     <string name="check_storage_low">%1$s free. The session may run out of space.</string>
     <string name="check_screen_off">Captures may be late once the screen turns off. Use blackout mode for short intervals.</string>
     <string name="check_power_ok">Excluded from battery optimization</string>
     <string name="check_power_limited">Battery optimization may delay or stop captures.</string>
-    <string name="details_show">Show advanced settings</string>
-    <string name="details_hide">Hide advanced settings</string>
     <string name="folder_auto_hint">Automatic (start date/time)</string>
     <string name="previous_session">Previous session</string>
-    <string name="previous_session_summary">%1$s · Saved: %2$d</string>
     <string name="button_images">Photos</string>
-    <string name="button_end_session">End session</string>
-    <string name="active_until">Until %1$s</string>
     <string name="active_paused_hint">Resume to continue from the next scheduled capture.</string>
-    <string name="active_count">Saved: %1$d of %2$d</string>
-    <string name="active_missed">Missed: %1$d</string>
-    <string name="active_latest">%1$s  %2$s</string>
-    <string name="active_device">Battery %1$d%% (%2$s), %3$s free</string>
-    <string name="active_power_limited">⚠ Battery optimization may delay captures.</string>
-    <string name="charging">charging</string>
-    <string name="not_charging">not charging</string>
-    <string name="countdown_due">Any moment now</string>
-    <string name="countdown_seconds">In %1$d s</string>
-    <string name="countdown_minutes">In %1$d min</string>
-    <string name="countdown_hours">In %1$d h %2$d min</string>
-    <string name="countdown_days">In %1$d d %2$d h</string>
 
-    <string name="button_test_shot">Check framing with a test shot</string>
     <string name="test_shot_title">Test shot</string>
     <string name="test_shot_taking">Taking a photo…</string>
     <string name="test_shot_size">%1$s. This photo is not saved.</string>
     <string name="test_shot_retake">Retake</string>
     <string name="test_shot_done">Done</string>
-    <string name="estimate_basis_default">Size assumes %1$s per photo</string>
-    <string name="estimate_basis_measured">Size assumes %1$s per photo, from your test shot</string>
     <string name="folder_select">Select</string>
     <string name="folder_cancel_selection">Cancel selection</string>
     <string name="folder_select_all">Select all</string>
@@ -229,4 +150,162 @@
         <item>Light</item>
         <item>Dark</item>
     </string-array>
+
+    <string name="label_capture_interval">Capture interval</string>
+    <string name="label_save_folder_name">Folder name</string>
+    <string name="label_min_battery_percent">Minimum battery percentage</string>
+    <string name="label_min_free_space_gb">Minimum free space (GB)</string>
+    <string name="label_blackout_mode">Black screen during capture</string>
+    <string name="blackout_note">Long-press to return</string>
+    <string name="label_next_capture">Next photo</string>
+    <string name="button_blackout_display">Show black screen</string>
+    <string name="button_show_log">Log</string>
+    <string name="button_end_session">End</string>
+    <string name="button_done">Done</string>
+    <string name="button_back">Back</string>
+    <string name="decrease">Decrease</string>
+    <string name="increase">Increase</string>
+    <string name="options_title">Advanced settings</string>
+    <string name="options_photos">Saved photos</string>
+    <string name="options_limits">When to hold or stop capture</string>
+    <string name="options_app">App and device</string>
+    <string name="jpeg_quality_note">Higher looks better, takes more space</string>
+    <string name="low_battery_title">Low battery</string>
+    <string name="low_battery_note">Below this, skips until charged</string>
+    <string name="low_space_title">Low free space</string>
+    <string name="low_space_note">Below this, the session stops</string>
+    <string name="language_tag">en</string>
+    <string name="pattern_date">MMM d</string>
+    <string name="pattern_date_year">MMM d, yyyy</string>
+    <string name="date_and_time">%1$s, %2$s</string>
+    <string name="date_separator">-</string>
+    <string name="sentence_value_description">%1$s. %2$s</string>
+    <string name="change_start">Change when to start</string>
+    <string name="change_interval">Change the capture interval</string>
+    <string name="change_end">Change when to end</string>
+    <string name="start_now_before">Shoot</string>
+    <string name="start_now_value">now</string>
+    <string name="start_now_after"></string>
+    <string name="start_later_before">From</string>
+    <string name="start_later_after"></string>
+    <string name="interval_before">every</string>
+    <string name="interval_after"></string>
+    <string name="duration_before">for</string>
+    <string name="duration_after"></string>
+    <string name="until_date_before">until</string>
+    <string name="until_date_after"></string>
+    <string name="until_count_before">until</string>
+    <string name="until_count_after"></string>
+    <string name="until_manual_before">until</string>
+    <string name="until_manual_value">I stop it</string>
+    <string name="until_manual_after"></string>
+    <string name="label_start">When to start</string>
+    <string name="label_end_condition">When to end</string>
+    <string name="label_date">Date</string>
+    <string name="label_time">Time</string>
+    <string name="label_start_date">Start date</string>
+    <string name="label_start_time">Start time</string>
+    <string name="label_end_date">End date</string>
+    <string name="label_end_time">End time</string>
+    <string name="choose_date">Choose from calendar</string>
+    <string name="choose_time">Choose from clock</string>
+    <string name="mode_date">End date</string>
+    <string name="mode_count">Photos</string>
+    <string name="approximate_photos">About %1$s</string>
+    <string name="approximate_size">about %1$s</string>
+    <string name="ends_at">Ends %1$s</string>
+    <string name="ends_at_earliest">Ends %1$s at the earliest</string>
+    <string name="single_photo">The interval is longer, so only 1 photo is taken</string>
+    <string name="storage_short">Not enough free space</string>
+    <string name="manual_free_space">Keep an eye on free space</string>
+    <string name="rate_per_hour">About %1$s per hour</string>
+    <string name="rate_per_day">About %1$s per day</string>
+    <string name="rate_slow">1 photo every %1$s</string>
+    <string name="estimate_unavailable">Check the settings</string>
+    <string name="validation_start_format">Enter the start as a date and time, such as 2026-12-18 and 6:00.</string>
+    <string name="validation_end_format">Enter the end as a date and time, such as 2026-12-18 and 14:00.</string>
+    <string name="validation_start_past">Choose a start time in the future.</string>
+    <string name="validation_end_after_start">The end must be after the start.</string>
+    <string name="validation_interval_seconds">Use %1$d–%2$d for seconds, or switch to minutes.</string>
+    <string name="validation_interval_positive">Enter an interval of 1 or more.</string>
+    <string name="validation_duration">Enter a duration of 1 or more that is not too long.</string>
+    <string name="validation_count">Enter 1 or more photos, but not too many.</string>
+    <string name="validation_jpeg_quality">Set JPEG quality from 1 to 100 in advanced settings.</string>
+    <string name="validation_battery">Set low battery from 0 to 100 in advanced settings.</string>
+    <string name="validation_free_space">Set low free space to 0 or more in advanced settings.</string>
+    <string name="button_test_shot">Test shot</string>
+    <string name="test_shot_note">Check framing and photo size</string>
+    <string name="test_shot_measured">Sizes use your test shot, %1$s per photo</string>
+    <string name="device_ready">Device is ready</string>
+    <string name="device_ready_detail">Charging %1$d%%, %2$s free</string>
+    <string name="device_check">Check your device</string>
+    <string name="previous_session_summary">%1$s, %2$s</string>
+    <string name="active_count">%1$s / %2$s</string>
+    <string name="active_until">Until %1$s</string>
+    <string name="active_eta">Ends around %1$s</string>
+    <string name="active_manual">Until you stop it</string>
+    <string name="active_failed">%1$s failed</string>
+    <string name="active_missed">Missed: %1$d</string>
+    <string name="active_taken">Taken at %1$s</string>
+    <string name="active_no_photo">The first photo will appear here</string>
+    <string name="active_device">Battery %1$d%%, %2$s free</string>
+    <string name="active_device_charging">Charging %1$d%%, %2$s free</string>
+    <string name="active_power_limited">Battery optimization may delay captures.</string>
+    <string name="countdown_due">Soon</string>
+    <string name="countdown_seconds">%1$d sec</string>
+    <string name="countdown_minutes">%1$d min</string>
+    <string name="countdown_hours">%1$d h %2$d min</string>
+    <string name="countdown_days">%1$d d %2$d h</string>
+    <string-array name="time_units">
+        <item>Seconds</item>
+        <item>Minutes</item>
+        <item>Hours</item>
+        <item>Days</item>
+    </string-array>
+    <string-array name="interval_shortcuts">
+        <item>10 sec</item>
+        <item>1 min</item>
+        <item>30 min</item>
+        <item>1 hour</item>
+        <item>1 day</item>
+    </string-array>
+    <string-array name="duration_shortcuts">
+        <item>30 min</item>
+        <item>1 hour</item>
+        <item>1 day</item>
+        <item>1 week</item>
+        <item>30 days</item>
+        <item>365 days</item>
+    </string-array>
+    <plurals name="interval_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="unit_seconds">
+        <item quantity="one">second</item>
+        <item quantity="other">seconds</item>
+    </plurals>
+    <plurals name="unit_minutes">
+        <item quantity="one">minute</item>
+        <item quantity="other">minutes</item>
+    </plurals>
+    <plurals name="unit_hours">
+        <item quantity="one">hour</item>
+        <item quantity="other">hours</item>
+    </plurals>
+    <plurals name="unit_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <plurals name="unit_photos">
+        <item quantity="one">photo</item>
+        <item quantity="other">photos</item>
+    </plurals>
+    <plurals name="photos">
+        <item quantity="one">%1$,d photo</item>
+        <item quantity="other">%1$,d photos</item>
+    </plurals>
+    <string name="start_session_message">A notification is shown during capture. Power-saving settings on the device may delay captures.</string>
+    <string name="short_interval_notice">%1$s\n\nFor steadier timing, keep the black screen on during capture.</string>
+    <string name="count_delay_note">Skipped or failed shots delay the end.</string>
 </resources>

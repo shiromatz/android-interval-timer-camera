@@ -1,360 +1,281 @@
 package com.example.longintervalcamera.ui
 
 import android.app.Activity
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.content.Intent
-import android.graphics.Rect
 import android.os.Bundle
-import android.os.PowerManager
-import android.provider.Settings
-import android.text.Editable
-import android.text.InputType
-import android.text.TextWatcher
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.CheckBox
-import android.widget.EditText
+import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.Spinner
-import android.widget.TextView
+import android.widget.ScrollView
+import androidx.core.graphics.Insets
 import com.example.longintervalcamera.R
 import com.example.longintervalcamera.data.EndCondition
 import com.example.longintervalcamera.data.EndMode
+import com.example.longintervalcamera.data.FormError
 import com.example.longintervalcamera.data.SessionConfig
-import com.example.longintervalcamera.data.SessionRepository
+import com.example.longintervalcamera.data.SessionForm
 import com.example.longintervalcamera.data.SessionStatus
 import com.example.longintervalcamera.storage.ImageStorageManager
 import com.example.longintervalcamera.util.BatteryUtils
 import com.example.longintervalcamera.util.CaptureInterval
 import com.example.longintervalcamera.util.CapturePeriod
+import com.example.longintervalcamera.util.DateTimeInput
 import com.example.longintervalcamera.util.SessionMath
 import com.example.longintervalcamera.util.StorageUtils
 import com.example.longintervalcamera.util.TimeUtils
 import java.io.File
-import java.math.BigDecimal
-import java.text.DecimalFormat
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Everything shown before a session starts: the previous result, the form, and the device check. */
+/** Describes the next session as a sentence. Tapping a value in it opens the editor for that value below. */
 class SetupPanel(
     private val activity: Activity,
     private val storageManager: ImageStorageManager,
+    private val options: OptionsPanel,
+    onOpenOptions: () -> Unit,
     onTestShot: () -> Unit,
     onShowImages: () -> Unit,
-    onShowLog: () -> Unit
+    onStart: () -> Unit,
+    private val onEditorChanged: () -> Unit
 ) {
-    val view: LinearLayout = activity.column()
+    private enum class Editor { START, INTERVAL, END }
 
-    private val fieldErrors = mutableMapOf<View, TextView>()
-    private var updating = false
+    private var editor: Editor? = null
+
+    // Views report changes while they are being built or filled; those must not be acted on yet.
+    private var updating = true
 
     // Size of the last test shot, valid for the JPEG quality it was taken with.
     private var measuredBytes = 0L
     private var measuredQuality = 0
 
-    private val previousCard = activity.card()
-    private val previousTitle = activity.text(bold = true)
-    private val previousDetail = activity.text(size = 14f, color = R.color.text_secondary)
+    private val startRow = SentenceRow(activity) { toggle(Editor.START) }
+    private val intervalRow = SentenceRow(activity) { toggle(Editor.INTERVAL) }
+    private val endRow = SentenceRow(activity) { toggle(Editor.END) }
+    private val photosText = activity.text(size = 20f, font = Fonts.black(activity))
+    private val sizeText = activity.text(size = 14f, bold = true)
+    private val noteText = activity.text(size = 14f, bold = true)
 
-    private val startNow = radio(R.string.start_now)
-    private val startLater = radio(R.string.start_later)
-    private val startTimeEdit = dateEdit()
-    private val startTimeField = field(R.string.label_start_datetime, startTimeEdit)
-    private val modes = linkedMapOf(
-        EndMode.DURATION to radio(R.string.mode_duration),
-        EndMode.DATE_TIME to radio(R.string.mode_date),
-        EndMode.COUNT to radio(R.string.mode_count),
-        EndMode.MANUAL to radio(R.string.mode_manual)
+    private val testShotRow = ListRow(activity, R.drawable.ic_camera, onTestShot)
+    private val blackoutSwitch = activity.pillSwitch(string(R.string.label_blackout_mode), ::onFormChanged)
+    private val blackoutRow = ListRow(activity, R.drawable.ic_moon, null, blackoutSwitch)
+    private val deviceRow = ListRow(activity, R.drawable.ic_check, { OptionsPanel.openPowerSettings(activity) })
+    private val previousRow = ListRow(activity, R.drawable.ic_photos, onShowImages)
+
+    private val units = strings(R.array.time_units)
+    private val startMode = Segmented(activity, listOf(string(R.string.start_now), string(R.string.start_later))) {
+        if (it == 1) ensureFutureStart()
+        onFormChanged()
+    }
+    private val startFields = DateTimeFields(activity, R.string.label_start_date, R.string.label_start_time, ::onFormChanged)
+
+    private val intervalStepper = Stepper(activity, string(R.string.label_capture_interval), 1L, ::onFormChanged)
+    private val intervalUnits = Segmented(activity, units) { onFormChanged() }
+    private val intervalChips = Chips(activity, strings(R.array.interval_shortcuts), INTERVAL_SHORTCUTS.size) {
+        val (value, unit) = INTERVAL_SHORTCUTS[it]
+        update {
+            intervalUnits.select(unit.ordinal)
+            intervalStepper.edit.setText(value.toString())
+        }
+    }
+
+    private val endMode = Segmented(
+        activity,
+        listOf(R.string.mode_duration, R.string.mode_date, R.string.mode_count, R.string.mode_manual).map { string(it) }
+    ) { onFormChanged() }
+    private val durationStepper = Stepper(activity, string(R.string.mode_duration), 1L, ::onFormChanged)
+    private val durationUnits = Segmented(activity, units) { onFormChanged() }
+    private val durationChips = Chips(activity, strings(R.array.duration_shortcuts), 3) {
+        val (value, unit) = DURATION_SHORTCUTS[it]
+        update {
+            durationUnits.select(unit.ordinal)
+            durationStepper.edit.setText(value.toString())
+        }
+    }
+    private val durationControls = group(durationStepper, durationUnits, durationChips)
+    private val endFields = DateTimeFields(activity, R.string.label_end_date, R.string.label_end_time, ::onFormChanged)
+    private val countStepper = Stepper(activity, string(R.string.label_target_count), 10L, ::onFormChanged)
+    private val countChips = Chips(activity, COUNT_SHORTCUTS.map { "%,d".format(it) }, COUNT_SHORTCUTS.size) {
+        countStepper.edit.setText(COUNT_SHORTCUTS[it].toString())
+    }
+    private val countControls = group(countStepper, countChips)
+    private val manualNote = activity.text(string(R.string.manual_notice), 15f, R.color.text_secondary)
+
+    private val home = group(testShotRow, blackoutRow, deviceRow, previousRow, gap = 0)
+    private val editors = mapOf(
+        Editor.START to section(R.string.label_start, startMode, startFields),
+        Editor.INTERVAL to section(R.string.label_capture_interval, intervalStepper, intervalUnits, intervalChips),
+        Editor.END to section(R.string.label_end_condition, endMode, durationControls, endFields, countControls, manualNote)
     )
-    private val durationEdit = edit(InputType.TYPE_CLASS_NUMBER)
-    private val durationUnit = spinner(R.array.duration_units)
-    private val durationControls = activity.column()
-    private val countEdit = edit(InputType.TYPE_CLASS_NUMBER)
-    private val countControls = activity.column()
-    private val manualNote = activity.text(activity.getString(R.string.manual_notice), 14f, R.color.warning)
-    private val endTimeEdit = dateEdit()
-    private val endTimeField = field(R.string.label_end_datetime, endTimeEdit)
-    private val intervalEdit = edit(InputType.TYPE_CLASS_NUMBER)
-    private val intervalUnitSpinner = spinner(R.array.interval_units)
-    private val intervalLabel = label(R.string.label_capture_interval)
-    private val blackoutCheck = CheckBox(activity).apply {
-        setText(R.string.label_blackout_mode)
-        textSize = 15f
-        minHeight = activity.dp(48)
+
+    private val startButton = activity.primaryButton(string(R.string.button_start_capture), onStart)
+    private val doneButton = activity.doneButton(string(R.string.button_done), ::closeEditor)
+
+    private val header = activity.column().apply {
+        setBackgroundColor(activity.getColor(R.color.header))
+        addView(LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(activity.heading(string(R.string.new_session), 18f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(
+                activity.iconButton(R.drawable.ic_tune, R.string.options_title, onClick = onOpenOptions),
+                LinearLayout.LayoutParams(activity.dp(48), activity.dp(48)).apply { marginEnd = -activity.dp(12) }
+            )
+        })
+        addSpaced(startRow, top = 4)
+        addSpaced(intervalRow, top = 8)
+        addSpaced(endRow, top = 8)
+        addSpaced(LinearLayout(activity).apply {
+            addView(photosText)
+            addView(sizeText, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = activity.dp(12) })
+        }, top = 18)
+        addSpaced(noteText, top = 4)
+    }
+    private val lower = activity.column().apply {
+        addView(home)
+        editors.values.forEach { addView(it) }
+    }
+    private val scroll = ScrollView(activity).apply {
+        isFillViewport = true
+        // Otherwise the whole form greys out when it takes keyboard focus.
+        defaultFocusHighlightEnabled = false
+        addView(activity.column().apply {
+            addView(header)
+            addView(lower)
+        })
+    }
+    private val footer = activity.column().apply {
+        addView(startButton)
+        addView(doneButton)
+    }
+    val view: LinearLayout = activity.column().apply {
+        setBackgroundColor(activity.getColor(R.color.background))
+        // The form is restored by hand, so generated view ids must not be matched to old state.
+        isSaveFromParentEnabled = false
+        addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        addView(footer)
     }
 
-    private val estimateText = activity.text(size = 18f, bold = true)
-    private val scheduleText = activity.text(size = 13f, color = R.color.text_secondary)
-    private val chargeCheck = activity.text(size = 14f)
-    private val storageCheck = activity.text(size = 14f)
-    private val screenCheck = activity.text(size = 14f)
-    private val powerCheck = activity.text(size = 14f)
-    private val powerButton = activity.textButton(activity.getString(R.string.button_open_power_settings)) {
-        runCatching { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-    }
-
-    private val details = activity.column()
-    private val detailsToggle = activity.textButton("") { showDetails(details.visibility != View.VISIBLE) }
-    private val folderEdit = edit(InputType.TYPE_CLASS_TEXT)
-    private val jpegQualityEdit = edit(InputType.TYPE_CLASS_NUMBER)
-    private val minBatteryEdit = edit(InputType.TYPE_CLASS_NUMBER)
-    private val minFreeSpaceEdit = edit(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
-
-    private val themeSpinner = spinner(R.array.app_themes)
+    val isEditing: Boolean get() = editor != null
 
     init {
-        // The form is restored by hand, so generated view ids must not be matched to old state.
-        view.isSaveFromParentEnabled = false
-
-        previousCard.addView(activity.text(activity.getString(R.string.previous_session), 13f, R.color.text_secondary))
-        previousCard.addView(previousTitle)
-        previousCard.addView(previousDetail)
-        previousCard.addSpaced(
-            activity.evenRow(
-                activity.secondaryButton(activity.getString(R.string.button_images), onShowImages),
-                activity.secondaryButton(activity.getString(R.string.button_show_log), onShowLog)
-            ),
-            top = 8
-        )
-        view.addSpaced(previousCard)
-        view.addSpaced(activity.heading(activity.getString(R.string.new_session)))
-
-        view.addSpaced(activity.secondaryButton(activity.getString(R.string.button_test_shot), onTestShot), top = 8)
-
-        view.addSpaced(label(R.string.label_start), top = 8)
-        view.addView(RadioGroup(activity).apply {
-            orientation = RadioGroup.HORIZONTAL
-            addView(startNow, RadioGroup.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(startLater, RadioGroup.LayoutParams(0, WRAP_CONTENT, 1f))
-            setOnCheckedChangeListener { _, _ -> onStartModeChanged() }
-        })
-        view.addView(startTimeField)
-
-        intervalLabel.labelFor = intervalEdit.id
-        view.addSpaced(intervalLabel, top = 8)
-        view.addView(activity.evenRow(intervalEdit, intervalUnitSpinner))
-        view.addView(errorText(intervalEdit))
-
-        view.addSpaced(label(R.string.label_end_condition), top = 8)
-        view.addView(modeSelector())
-        durationControls.addView(label(R.string.label_period).apply { labelFor = durationEdit.id })
-        durationControls.addView(activity.evenRow(durationEdit, durationUnit))
-        durationControls.addView(errorText(durationEdit))
-        val presets = listOf(1 to CapturePeriod.HOURS, 1 to CapturePeriod.DAYS,
-            7 to CapturePeriod.DAYS, 30 to CapturePeriod.DAYS)
-        val labels = activity.resources.getStringArray(R.array.capture_periods)
-        durationControls.addView(activity.evenRow(*presets.mapIndexed { i, (value, unit) ->
-            presetButton(labels[i]) {
-                durationUnit.setSelection(unit.ordinal)
-                durationEdit.setText(DecimalFormat("0").format(value))
-            }
-        }.toTypedArray()))
-        view.addView(durationControls)
-        view.addView(endTimeField)
-        countControls.addView(field(R.string.label_target_count, countEdit))
-        countControls.addView(activity.evenRow(*listOf(100, 300, 600, 1000).map { count ->
-            presetButton(activity.getString(R.string.count_preset, count)) {
-                countEdit.setText(DecimalFormat("0").format(count))
-            }
-        }.toTypedArray()))
-        view.addView(countControls)
-        view.addView(manualNote)
-
-        view.addSpaced(activity.card().apply {
-            addView(estimateText)
-            addView(scheduleText)
-        })
-        view.addView(blackoutCheck)
-
-        view.addSpaced(label(R.string.device_check), top = 4)
-        listOf(chargeCheck, storageCheck, screenCheck, powerCheck).forEach { view.addSpaced(it, top = 4) }
-        view.addView(powerButton, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-
-        view.addView(detailsToggle, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        folderEdit.setHint(R.string.folder_auto_hint)
-        details.addView(field(R.string.label_save_folder_name, folderEdit))
-        details.addSpaced(field(R.string.label_jpeg_quality, jpegQualityEdit), top = 8)
-        details.addSpaced(
-            activity.evenRow(
-                field(R.string.label_min_battery_percent, minBatteryEdit),
-                field(R.string.label_min_free_space_gb, minFreeSpaceEdit)
-            ),
-            top = 8
-        )
-        details.addSpaced(label(R.string.label_theme), top = 8)
-        details.addView(themeSpinner)
-        view.addView(details)
-        showDetails(false)
-
-        watchChanges()
+        blackoutRow.show(string(R.string.label_blackout_mode), string(R.string.blackout_note))
+        applyInsets(Insets.NONE)
     }
 
-    private fun presetButton(text: String, choose: () -> Unit) = activity.textButton(text, onClick = choose).apply {
-        setPadding(activity.dp(2), 0, activity.dp(2), 0)
-        minWidth = 0
+    /** The header colour runs behind the status bar. */
+    fun applyInsets(area: Insets) {
+        val left = activity.dp(24) + area.left
+        val right = activity.dp(24) + area.right
+        header.setPadding(left, activity.dp(12) + area.top, right, activity.dp(18))
+        lower.setPadding(left, activity.dp(16), right, activity.dp(16))
+        footer.setPadding(left, activity.dp(8), right, activity.dp(16) + area.bottom)
     }
 
-    private fun modeSelector() = RadioGroup(activity).apply {
-        orientation = RadioGroup.HORIZONTAL
-        val buttons = modes.values
-        buttons.forEach { button ->
-            button.textSize = 14f
-            addView(button, RadioGroup.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-        }
-        // Respond to the space actually available, including split-screen and large fonts.
-        addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
-            val required = buttons.sumOf { it.compoundPaddingLeft + it.compoundPaddingRight +
-                kotlin.math.ceil(it.paint.measureText(it.text.toString())).toInt() + activity.dp(4) }
-            val direction = if (required <= right - left) RadioGroup.HORIZONTAL else RadioGroup.VERTICAL
-            if (orientation != direction) orientation = direction
-        }
-        setOnCheckedChangeListener { _, _ -> onFormChanged() }
-    }
-
-    private fun mode() = modes.entries.firstOrNull { it.value.isChecked }?.key ?: EndMode.DURATION
+    fun closeEditor() = showEditor(null)
 
     /** Fills the form for the next session, keeping the settings of the previous one. */
-    fun applyDefaults(previous: SessionConfig?) = update {
-        val start = TimeUtils.defaultStartMillis()
-        val last = previous?.endCondition
-        val duration = if (last is EndCondition.Timed && last.fromDuration) {
-            (last.until - previous.startTimeMillis).takeIf { it > 0 && it % 1000L == 0L }
-        } else null
-        val span = duration ?: CapturePeriod.DAYS.unitMillis
-        val durationFormat = CapturePeriod.fromDuration(span)
-        val number = DecimalFormat("0")
-        durationEdit.setText(number.format(span / durationFormat.unitMillis))
-        durationUnit.setSelection(durationFormat.ordinal)
-        countEdit.setText(number.format((last as? EndCondition.Count)?.photos ?: 300))
-        startNow.isChecked = true
-        startTimeEdit.setText(TimeUtils.formatDisplay(start))
-        val futureDate = (last as? EndCondition.Timed)?.takeIf { !it.fromDuration && it.until > start }
-        endTimeEdit.setText(TimeUtils.formatDisplay(futureDate?.until ?: start + CapturePeriod.DAYS.unitMillis))
-        // Starting a new open-ended session always requires an explicit choice.
-        val selected = when {
-            last is EndCondition.Count -> EndMode.COUNT
-            futureDate != null -> EndMode.DATE_TIME
-            else -> EndMode.DURATION
+    fun applyDefaults(previous: SessionConfig?) {
+        update {
+            options.applyDefaults(previous)
+            val start = TimeUtils.defaultStartMillis()
+            val last = previous?.endCondition
+            val duration = if (last is EndCondition.Timed && last.fromDuration) {
+                (last.until - previous.startTimeMillis).takeIf { it > 0 && it % 1000L == 0L }
+            } else null
+            val span = duration ?: DEFAULT_DURATION_MILLIS
+            val spanUnit = CapturePeriod.fromDuration(span)
+            durationStepper.edit.setText((span / spanUnit.unitMillis).toString())
+            durationUnits.select(spanUnit.ordinal)
+            countStepper.edit.setText(((last as? EndCondition.Count)?.photos ?: 300).toString())
+            startMode.select(0)
+            setFields(startFields, start)
+            val futureDate = (last as? EndCondition.Timed)?.takeIf { !it.fromDuration && it.until > start }
+            setFields(endFields, futureDate?.until ?: (start + CapturePeriod.DAYS.unitMillis))
+            // Starting a new open-ended session always requires an explicit choice.
+            endMode.select(
+                when {
+                    last is EndCondition.Count -> EndMode.COUNT
+                    futureDate != null -> EndMode.DATE_TIME
+                    else -> EndMode.DURATION
+                }.ordinal
+            )
+            val interval = previous?.intervalMillis?.takeIf { it > 0L } ?: CaptureInterval.MINUTES.unitMillis
+            val unit = CaptureInterval.fromMillis(interval)
+            intervalStepper.edit.setText((interval / unit.unitMillis).toString())
+            intervalUnits.select(unit.ordinal)
+            blackoutSwitch.isChecked = previous?.blackoutModeEnabled ?: true
         }
-        modes.getValue(selected).isChecked = true
-        val interval = previous?.intervalMillis?.takeIf { it > 0L } ?: CaptureInterval.HOURS.unitMillis
-        val unit = CaptureInterval.fromMillis(interval)
-        intervalEdit.setText((interval / unit.unitMillis).toString())
-        intervalUnitSpinner.setSelection(unit.ordinal)
-        // Left blank, the folder is named after the start time, so each session gets its own.
-        folderEdit.setText("")
-        jpegQualityEdit.setText((previous?.jpegQuality ?: 90).toString())
-        minBatteryEdit.setText((previous?.minBatteryPercent ?: 10).toString())
-        minFreeSpaceEdit.setText(
-            gigabytes(previous?.minFreeSpaceBytes ?: SessionRepository.DEFAULT_MIN_FREE_SPACE_BYTES)
-        )
-        blackoutCheck.isChecked = previous?.blackoutModeEnabled ?: true
+        closeEditor()
     }
 
     fun save(state: Bundle) {
+        options.save(state)
         state.putStringArray(KEY_TEXTS, edits().map { it.text.toString() }.toTypedArray())
-        state.putBoolean(KEY_START_LATER, startLater.isChecked)
-        state.putString(KEY_MODE, mode().name)
-        state.putInt(KEY_PERIOD, durationUnit.selectedItemPosition)
-        state.putInt(KEY_UNIT, intervalUnitSpinner.selectedItemPosition)
-        state.putBoolean(KEY_BLACKOUT, blackoutCheck.isChecked)
+        state.putIntArray(KEY_CHOICES, choices().map { it.selected }.toIntArray())
+        state.putString(KEY_EDITOR, editor?.name)
+        state.putBoolean(KEY_BLACKOUT, blackoutSwitch.isChecked)
         state.putLong(KEY_MEASURED_BYTES, measuredBytes)
         state.putInt(KEY_MEASURED_QUALITY, measuredQuality)
-        state.putBoolean(KEY_DETAILS, details.visibility == View.VISIBLE)
     }
 
     fun restore(state: Bundle) {
         val texts = state.getStringArray(KEY_TEXTS) ?: return
         update {
-            if (state.getBoolean(KEY_START_LATER)) startLater.isChecked = true else startNow.isChecked = true
+            options.restore(state)
             edits().zip(texts).forEach { (edit, text) -> edit.setText(text) }
-            val selected = EndMode.entries.firstOrNull { it.name == state.getString(KEY_MODE) }
-            modes.getValue(selected ?: EndMode.DURATION).isChecked = true
-            durationUnit.setSelection(state.getInt(KEY_PERIOD))
-            intervalUnitSpinner.setSelection(state.getInt(KEY_UNIT))
-            blackoutCheck.isChecked = state.getBoolean(KEY_BLACKOUT)
+            state.getIntArray(KEY_CHOICES)?.let { saved ->
+                choices().zip(saved.toList()).forEach { (choice, index) -> choice.select(index) }
+            }
+            blackoutSwitch.isChecked = state.getBoolean(KEY_BLACKOUT)
             measuredBytes = state.getLong(KEY_MEASURED_BYTES)
             measuredQuality = state.getInt(KEY_MEASURED_QUALITY)
-            showDetails(state.getBoolean(KEY_DETAILS))
         }
+        showEditor(Editor.entries.firstOrNull { it.name == state.getString(KEY_EDITOR) })
     }
 
     /** Refreshes what depends on the clock, the device, or the previous session. */
     fun refresh(previous: SessionConfig?) {
-        previousCard.showIf(previous != null)
+        previousRow.showIf(previous != null)
         if (previous != null) {
             val failed = previous.status == SessionStatus.ERROR
-            previousTitle.updateText(
-                activity.getString(
-                    R.string.previous_session_summary,
-                    SessionText.status(activity, previous.status),
-                    previous.capturedCount
-                )
+            val summary = string(
+                R.string.previous_session_summary, SessionText.status(activity, previous.status),
+                Formats.photos(activity, previous.capturedCount.toLong())
             )
-            previousTitle.setTextColor(activity.getColor(if (failed) R.color.danger else R.color.text_primary))
-            previousDetail.updateText(
-                if (failed) {
-                    SessionText.resultWithHint(activity, previous.lastResult)
-                } else {
-                    TimeUtils.formatDisplay(previous.startTimeMillis)
-                }
+            previousRow.show(
+                string(R.string.previous_session),
+                if (failed) summary + "\n" + SessionText.resultWithHint(activity, previous.lastResult) else summary,
+                if (failed) R.drawable.ic_warning else R.drawable.ic_photos,
+                if (failed) R.color.danger else R.color.link
             )
         }
         refreshSummary()
     }
 
-    /** Returns null after pointing at the first field that needs attention. */
+    /** Returns null while the form has an error, which is shown under the sentence. */
     fun buildConfig(): SessionConfig? {
-        clearErrors()
         val now = TimeUtils.nowMillis()
-        val start = startMillis(now)
-            ?: return fail(startTimeEdit, activity.getString(R.string.validation_datetime_format))
-        val interval = intervalMillis() ?: return fail(
-            intervalEdit,
-            if (intervalUnit() == CaptureInterval.SECONDS) {
-                val range = CaptureInterval.secondsRange
-                activity.getString(R.string.validation_interval_seconds, range.first, range.last)
-            } else {
-                activity.getString(R.string.validation_interval_positive)
-            }
-        )
-        val condition = condition(start, interval) ?: return when (mode()) {
-            EndMode.DURATION -> fail(durationEdit, activity.getString(R.string.validation_duration))
-            EndMode.COUNT -> fail(countEdit, activity.getString(R.string.validation_count))
-            EndMode.DATE_TIME -> fail(endTimeEdit, activity.getString(R.string.validation_datetime_format))
-            EndMode.MANUAL -> fail(intervalEdit, activity.getString(R.string.validation_interval_positive))
+        val form = form()
+        if (form.error(now) != null) {
+            refreshSummary()
+            return null
         }
-        if (condition is EndCondition.Timed) {
-            val endField = if (condition.fromDuration) durationEdit else endTimeEdit
-            if (condition.until < start) return fail(endField, activity.getString(R.string.validation_end_after_start))
-            if (condition.until < now) return fail(endField, activity.getString(R.string.validation_end_future))
-        }
-        val quality = jpegQuality
-            ?: return fail(jpegQualityEdit, activity.getString(R.string.validation_jpeg_quality))
-        val minBattery = minBatteryEdit.text.toString().toIntOrNull()?.takeIf { it in 0..100 }
-            ?: return fail(minBatteryEdit, activity.getString(R.string.validation_battery))
-        val minFreeSpace = minFreeSpaceBytes()
-            ?: return fail(minFreeSpaceEdit, activity.getString(R.string.validation_free_space))
-
-        val sessionId = folderEdit.text.toString().trim().replace(Regex("""[\\/:*?"<>|]"""), "_")
+        val start = form.startMillis(now) ?: return null
+        val sessionId = options.folder.trim().replace(Regex("""[\\/:*?"<>|]"""), "_")
             .ifBlank { TimeUtils.sessionIdFor(start) }
         return SessionConfig(
             sessionId = sessionId,
             startTimeMillis = start,
-            endCondition = condition,
-            intervalMillis = interval,
+            endCondition = form.condition(now) ?: return null,
+            intervalMillis = form.intervalMillis ?: return null,
             saveDirectory = File(storageManager.baseDirectory(), sessionId).absolutePath,
-            jpegQuality = quality,
-            minBatteryPercent = minBattery,
-            minFreeSpaceBytes = minFreeSpace,
-            blackoutModeEnabled = blackoutCheck.isChecked,
+            jpegQuality = form.quality ?: return null,
+            minBatteryPercent = form.minBatteryPercent ?: return null,
+            minFreeSpaceBytes = form.minFreeSpaceBytes ?: return null,
+            blackoutModeEnabled = blackoutSwitch.isChecked,
             status = SessionStatus.WAITING,
             nextCaptureTimeMillis = start,
             capturedCount = 0,
@@ -363,8 +284,14 @@ class SetupPanel(
         )
     }
 
-    val jpegQuality: Int?
-        get() = jpegQualityEdit.text.toString().toIntOrNull()?.takeIf { it in 1..100 }
+    /** The sentence and the estimate as shown, as plain text. */
+    fun summary(): String {
+        val estimate = listOf(photosText.text, sizeText.text).filter { it.isNotEmpty() }.joinToString(" ")
+        return (listOf(startRow, intervalRow, endRow).map { it.sentence } + estimate + noteText.text.toString())
+            .joinToString("\n")
+    }
+
+    val jpegQuality: Int? get() = form().quality
 
     val bytesPerImage: Long
         get() = if (isMeasured()) measuredBytes else DEFAULT_BYTES_PER_IMAGE
@@ -375,117 +302,218 @@ class SetupPanel(
         refreshSummary()
     }
 
-    private fun isMeasured() = measuredBytes > 0L && measuredQuality == jpegQuality
-
-    private fun refreshSummary() {
-        val now = TimeUtils.nowMillis()
-        val start = startMillis(now)
-        val interval = intervalMillis()
-        val end = if (start != null && interval != null) condition(start, interval) else null
-        val valid = start != null && interval != null && end != null && !end.excludes(maxOf(start, now))
-        val estimate = if (valid) SessionText.estimate(activity, end, start, interval, now, bytesPerImage) else null
-        estimateText.updateText(estimate?.summary ?: activity.getString(R.string.estimate_unavailable))
-        val basis = activity.getString(
-            if (isMeasured()) R.string.estimate_basis_measured else R.string.estimate_basis_default,
-            Formats.bytes(bytesPerImage)
-        )
-        scheduleText.updateText(estimate?.let { it.schedule + "\n" + basis } ?: "")
-        val bytes = estimate?.totalBytes ?: 0L
-
-        val charging = BatteryUtils.isCharging(activity)
-        showCheck(
-            chargeCheck,
-            charging,
-            activity.getString(
-                if (charging) R.string.check_charging else R.string.check_not_charging,
-                BatteryUtils.batteryPercent(activity)
-            )
-        )
-        val free = StorageUtils.freeSpaceBytes(storageManager.baseDirectory())
-        val enough = free - (minFreeSpaceBytes() ?: 0L) >= bytes
-        showCheck(
-            storageCheck,
-            enough,
-            activity.getString(
-                if (enough) R.string.check_storage_ok else R.string.check_storage_low,
-                Formats.bytes(free)
-            )
-        )
-        val exempt = activity.getSystemService(PowerManager::class.java)
-            .isIgnoringBatteryOptimizations(activity.packageName)
-        showCheck(
-            powerCheck,
-            exempt,
-            activity.getString(if (exempt) R.string.check_power_ok else R.string.check_power_limited)
-        )
-        powerButton.showIf(!exempt)
-        // Doze lets an idle app wake up only about once every nine minutes.
-        screenCheck.showIf(!blackoutCheck.isChecked && interval != null && interval < DOZE_SAFE_INTERVAL_MILLIS)
-        showCheck(screenCheck, false, activity.getString(R.string.check_screen_off))
-    }
-
-    private fun showCheck(target: TextView, ok: Boolean, message: String) {
-        target.updateText((if (ok) "✓ " else "⚠ ") + message)
-        target.setTextColor(activity.getColor(if (ok) R.color.text_secondary else R.color.warning))
-    }
-
-    private fun startMillis(now: Long): Long? =
-        if (startNow.isChecked) now else TimeUtils.parseDisplay(startTimeEdit.text.toString())
-
-    private fun condition(start: Long, interval: Long): EndCondition? = when (mode()) {
-        EndMode.DURATION -> CapturePeriod.entries.getOrNull(durationUnit.selectedItemPosition)
-            ?.endAt(start, durationEdit.text.toString().toLongOrNull())
-            ?.takeIf { it <= MAX_DATE && it <= Long.MAX_VALUE - interval }
-            ?.let { EndCondition.Timed(it, fromDuration = true) }
-        EndMode.DATE_TIME -> TimeUtils.parseDisplay(endTimeEdit.text.toString())
-            ?.takeIf { it <= Long.MAX_VALUE - interval }
-            ?.let { EndCondition.Timed(it, fromDuration = false) }
-        EndMode.COUNT -> countEdit.text.toString().toIntOrNull()?.takeIf { count ->
-            count > 0 && (SessionMath.lastSlot(start, interval, count) ?: Long.MAX_VALUE) <= MAX_DATE
-        }?.let { EndCondition.Count(it) }
-        EndMode.MANUAL -> EndCondition.Manual
-    }
-
-    private fun intervalUnit(): CaptureInterval? =
-        CaptureInterval.entries.getOrNull(intervalUnitSpinner.selectedItemPosition)
-
-    private fun intervalMillis(): Long? =
-        intervalUnit()?.toMillis(intervalEdit.text.toString().toLongOrNull())?.takeIf { it <= MAX_DATE }
-
-
-    private fun minFreeSpaceBytes(): Long? =
-        minFreeSpaceEdit.text.toString().toDoubleOrNull()?.takeIf { it >= 0.0 }?.let { (it * 1_000_000_000L).toLong() }
-
-    private fun gigabytes(bytes: Long): String = BigDecimal.valueOf(bytes, 9).stripTrailingZeros().toPlainString()
-
-    private fun onStartModeChanged() {
-        val start = TimeUtils.parseDisplay(startTimeEdit.text.toString())
-        if (!updating && startLater.isChecked && (start == null || start < TimeUtils.nowMillis())) {
-            startTimeEdit.setText(TimeUtils.formatDisplay(TimeUtils.defaultStartMillis()))
-        }
-        onFormChanged()
-    }
-
-    private fun onFormChanged() {
+    /** Also called when an advanced setting changes. */
+    fun onFormChanged() {
         if (updating) return
-        startTimeField.showIf(startLater.isChecked)
-        val selected = mode()
-        durationControls.showIf(selected == EndMode.DURATION)
-        endTimeField.showIf(selected == EndMode.DATE_TIME)
-        countControls.showIf(selected == EndMode.COUNT)
-        manualNote.showIf(selected == EndMode.MANUAL)
-        intervalLabel.updateText(
-            if (intervalUnit() == CaptureInterval.SECONDS) {
-                val range = CaptureInterval.secondsRange
-                activity.getString(R.string.label_capture_interval_seconds, range.first, range.last)
-            } else {
-                activity.getString(R.string.label_capture_interval)
-            }
-        )
-        clearErrors()
+        startFields.showIf(startMode.selected == 1)
+        val mode = EndMode.entries[endMode.selected]
+        durationControls.showIf(mode == EndMode.DURATION)
+        endFields.showIf(mode == EndMode.DATE_TIME)
+        countControls.showIf(mode == EndMode.COUNT)
+        manualNote.showIf(mode == EndMode.MANUAL)
         refreshSummary()
     }
 
+    private fun isMeasured() = measuredBytes > 0L && measuredQuality == options.quality.toIntOrNull()
+
+    private fun form() = SessionForm(
+        startLater = startMode.selected == 1,
+        startDate = startFields.date.text.toString(),
+        startTime = startFields.time.text.toString(),
+        interval = intervalStepper.edit.text.toString(),
+        intervalUnit = CaptureInterval.entries[intervalUnits.selected],
+        endMode = EndMode.entries[endMode.selected],
+        duration = durationStepper.edit.text.toString(),
+        durationUnit = CapturePeriod.entries[durationUnits.selected],
+        endDate = endFields.date.text.toString(),
+        endTime = endFields.time.text.toString(),
+        count = countStepper.edit.text.toString(),
+        jpegQuality = options.quality,
+        minBattery = options.minBattery,
+        minFreeSpaceGb = options.minFreeSpace
+    )
+
+    private fun refreshSummary() {
+        val now = TimeUtils.nowMillis()
+        val form = form()
+        refreshSentence(form, now)
+        refreshEditors(form)
+
+        val error = form.error(now)
+        startButton.isEnabled = error == null
+        val free = StorageUtils.freeSpaceBytes(storageManager.baseDirectory())
+        val bytes = if (error != null) {
+            photosText.updateText(string(R.string.estimate_unavailable))
+            sizeText.updateText("")
+            showNote(message(error), warn = true)
+            0L
+        } else {
+            showEstimate(
+                form, requireNotNull(form.startMillis(now)), requireNotNull(form.intervalMillis),
+                requireNotNull(form.condition(now)), free, now
+            )
+        }
+        testShotRow.show(
+            string(R.string.button_test_shot),
+            if (isMeasured()) string(R.string.test_shot_measured, Formats.bytes(measuredBytes)) else string(R.string.test_shot_note)
+        )
+        refreshDevice(form, free, bytes)
+    }
+
+    /** Returns the expected size of the session, or 0 when it has no end. */
+    private fun showEstimate(
+        form: SessionForm, start: Long, interval: Long, end: EndCondition, free: Long, now: Long
+    ): Long {
+        val photos = end.estimate(start, interval, now)
+        if (photos == null) {
+            val rate = Formats.rate(activity, interval)
+            photosText.updateText(rate.text)
+            sizeText.updateText(rate.photos?.let { approximate(SessionMath.estimatedBytes(it, bytesPerImage)) } ?: "")
+            showNote(string(R.string.manual_free_space), warn = false)
+            return 0L
+        }
+        val bytes = SessionMath.estimatedBytes(photos, bytesPerImage)
+        val count = Formats.photos(activity, photos)
+        photosText.updateText(if (end is EndCondition.Count) count else string(R.string.approximate_photos, count))
+        sizeText.updateText(approximate(bytes))
+        when {
+            !hasRoom(form, free, bytes) -> showNote(string(R.string.storage_short), warn = true)
+            end is EndCondition.Timed && photos == 1L -> showNote(string(R.string.single_photo), warn = false)
+            end is EndCondition.Timed ->
+                showNote(string(R.string.ends_at, Formats.moment(activity, end.until, now)), warn = false)
+            else -> {
+                val last = SessionMath.lastSlot(start, interval, quantity(photos)) ?: start
+                showNote(string(R.string.ends_at_earliest, Formats.moment(activity, last, now)), warn = false)
+            }
+        }
+        return bytes
+    }
+
+    private fun approximate(bytes: Long) = string(R.string.approximate_size, Formats.bytes(bytes))
+
+    private fun hasRoom(form: SessionForm, free: Long, bytes: Long) = free - (form.minFreeSpaceBytes ?: 0L) >= bytes
+
+    private fun showNote(text: String, warn: Boolean) {
+        noteText.updateText(text)
+        noteText.setTextColor(activity.getColor(if (warn) R.color.warning else R.color.text_primary))
+    }
+
+    private fun refreshSentence(form: SessionForm, now: Long) {
+        if (form.startLater) {
+            startRow.show(
+                R.string.start_later_before to R.string.start_later_after,
+                form.startMillis(now)?.let { Formats.moment(activity, it, now) } ?: UNKNOWN,
+                R.string.change_start, editor == Editor.START
+            )
+        } else {
+            startRow.show(
+                R.string.start_now_before to R.string.start_now_after, string(R.string.start_now_value),
+                R.string.change_start, editor == Editor.START
+            )
+        }
+        intervalRow.show(
+            R.string.interval_before to R.string.interval_after,
+            form.interval.toLongOrNull()?.let { Formats.amount(activity, it, form.intervalUnit.unitMillis) } ?: UNKNOWN,
+            R.string.change_interval, editor == Editor.INTERVAL
+        )
+        val words = when (form.endMode) {
+            EndMode.DURATION -> R.string.duration_before to R.string.duration_after
+            EndMode.DATE_TIME -> R.string.until_date_before to R.string.until_date_after
+            EndMode.COUNT -> R.string.until_count_before to R.string.until_count_after
+            EndMode.MANUAL -> R.string.until_manual_before to R.string.until_manual_after
+        }
+        val value = when (form.endMode) {
+            EndMode.DURATION ->
+                form.duration.toLongOrNull()?.let { Formats.amount(activity, it, form.durationUnit.unitMillis) }
+            EndMode.DATE_TIME ->
+                DateTimeInput.toMillis(form.endDate, form.endTime)?.let { Formats.moment(activity, it, now) }
+            EndMode.COUNT -> form.count.toLongOrNull()?.let { Formats.photos(activity, it) }
+            EndMode.MANUAL -> string(R.string.until_manual_value)
+        }
+        endRow.show(words, value ?: UNKNOWN, R.string.change_end, editor == Editor.END)
+    }
+
+    private fun refreshEditors(form: SessionForm) {
+        val interval = form.interval.toLongOrNull() ?: 0L
+        intervalStepper.maximum =
+            if (form.intervalUnit == CaptureInterval.SECONDS) CaptureInterval.secondsRange.last else Stepper.MAX_VALUE
+        intervalStepper.showUnit(Formats.unit(activity, interval, form.intervalUnit.unitMillis))
+        intervalChips.highlight(INTERVAL_SHORTCUTS.indexOf(interval to form.intervalUnit))
+        val duration = form.duration.toLongOrNull() ?: 0L
+        durationStepper.showUnit(Formats.unit(activity, duration, form.durationUnit.unitMillis))
+        durationChips.highlight(DURATION_SHORTCUTS.indexOf(duration to form.durationUnit))
+        val count = form.count.toLongOrNull() ?: 0L
+        countStepper.showUnit(activity.resources.getQuantityString(R.plurals.unit_photos, quantity(count)))
+        countChips.highlight(COUNT_SHORTCUTS.indexOf(count))
+    }
+
+    private fun refreshDevice(form: SessionForm, free: Long, bytes: Long) {
+        val battery = BatteryUtils.batteryPercent(activity)
+        val interval = form.intervalMillis
+        // Doze lets an idle app wake up only about once every nine minutes.
+        val mayDoze = !blackoutSwitch.isChecked && interval != null && interval < DOZE_SAFE_INTERVAL_MILLIS
+        val problems = listOfNotNull(
+            string(R.string.check_not_charging, battery).takeIf { !BatteryUtils.isCharging(activity) },
+            string(R.string.check_storage_low, Formats.bytes(free)).takeIf { !hasRoom(form, free, bytes) },
+            string(R.string.check_power_limited).takeIf { !OptionsPanel.isPowerExempt(activity) },
+            string(R.string.check_screen_off).takeIf { mayDoze }
+        )
+        if (problems.isEmpty()) {
+            deviceRow.show(
+                string(R.string.device_ready), string(R.string.device_ready_detail, battery, Formats.bytes(free)),
+                R.drawable.ic_check, R.color.link
+            )
+        } else {
+            deviceRow.show(
+                string(R.string.device_check), problems.joinToString("\n"), R.drawable.ic_warning, R.color.warning
+            )
+        }
+    }
+
+    private fun message(error: FormError): String {
+        val seconds = CaptureInterval.secondsRange
+        return when (error) {
+            FormError.START_FORMAT -> string(R.string.validation_start_format)
+            FormError.START_PAST -> string(R.string.validation_start_past)
+            FormError.INTERVAL -> string(R.string.validation_interval_positive)
+            FormError.INTERVAL_SECONDS -> string(R.string.validation_interval_seconds, seconds.first, seconds.last)
+            FormError.DURATION -> string(R.string.validation_duration)
+            FormError.END_FORMAT -> string(R.string.validation_end_format)
+            FormError.END_ORDER -> string(R.string.validation_end_after_start)
+            FormError.COUNT -> string(R.string.validation_count)
+            FormError.JPEG_QUALITY -> string(R.string.validation_jpeg_quality)
+            FormError.MIN_BATTERY -> string(R.string.validation_battery)
+            FormError.MIN_FREE_SPACE -> string(R.string.validation_free_space)
+        }
+    }
+
+    private fun toggle(target: Editor) = showEditor(if (editor == target) null else target)
+
+    private fun showEditor(target: Editor?) {
+        if (target != editor) {
+            view.findFocus()?.clearFocus()
+            activity.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view.windowToken, 0)
+        }
+        editor = target
+        home.showIf(target == null)
+        editors.forEach { (key, section) -> section.showIf(key == target) }
+        startButton.showIf(target == null)
+        doneButton.showIf(target != null)
+        onFormChanged()
+        onEditorChanged()
+    }
+
+    private fun ensureFutureStart() {
+        val start = DateTimeInput.toMillis(startFields.date.text.toString(), startFields.time.text.toString())
+        if (start == null || start < TimeUtils.nowMillis()) setFields(startFields, TimeUtils.defaultStartMillis())
+    }
+
+    private fun setFields(fields: DateTimeFields, millis: Long) {
+        val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault())
+        fields.set(at.toLocalDate(), at.toLocalTime())
+    }
+
+    /** Applies several changes before anything is recalculated. */
     private fun update(change: () -> Unit) {
         updating = true
         change()
@@ -493,128 +521,45 @@ class SetupPanel(
         onFormChanged()
     }
 
-    private fun showDetails(show: Boolean) {
-        details.showIf(show)
-        detailsToggle.text = activity.getString(if (show) R.string.details_hide else R.string.details_show)
-    }
-
-    private fun fail(field: View, message: String): SessionConfig? {
-        if (field === folderEdit || field === jpegQualityEdit || field === minBatteryEdit || field === minFreeSpaceEdit) {
-            showDetails(true)
-        }
-        if (field === startTimeEdit) startTimeField.showIf(true)
-        val error = fieldErrors.getValue(field)
-        error.text = message
-        error.showIf(true)
-        error.announceForAccessibility(message)
-        error.post { error.requestRectangleOnScreen(Rect(0, 0, error.width, error.height)) }
-        return null
-    }
-
-    private fun clearErrors() = fieldErrors.values.forEach { it.showIf(false) }
-
     private fun edits() = listOf(
-        startTimeEdit,
-        endTimeEdit,
-        intervalEdit,
-        folderEdit,
-        jpegQualityEdit,
-        minBatteryEdit,
-        minFreeSpaceEdit,
-        durationEdit,
-        countEdit
+        startFields.date, startFields.time, endFields.date, endFields.time,
+        intervalStepper.edit, durationStepper.edit, countStepper.edit
     )
 
-    private fun watchChanges() {
-        val watcher = object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = onFormChanged()
-            override fun afterTextChanged(s: Editable?) = Unit
-        }
-        edits().forEach { it.addTextChangedListener(watcher) }
-        val selection = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = onFormChanged()
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-        durationUnit.onItemSelectedListener = selection
-        intervalUnitSpinner.onItemSelectedListener = selection
-        themeSpinner.setSelection(AppTheme.current(activity).ordinal)
-        themeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val chosen = AppTheme.entries[position]
-                if (chosen != AppTheme.current(activity)) AppTheme.choose(activity, chosen)
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-        blackoutCheck.setOnCheckedChangeListener { _, _ -> onFormChanged() }
+    private fun choices() = listOf(startMode, intervalUnits, endMode, durationUnits)
+
+    private fun group(vararg views: View, gap: Int = 12) = activity.column().apply {
+        views.forEachIndexed { index, view -> addSpaced(view, if (index == 0) 0 else gap) }
     }
 
-    private fun label(text: Int): TextView = activity.text(activity.getString(text), 13f, R.color.text_secondary)
+    private fun section(title: Int, vararg views: View) =
+        group(activity.heading(string(title), 16f), *views).apply { visibility = View.GONE }
 
-    private fun radio(label: Int): RadioButton = RadioButton(activity).apply {
-        id = View.generateViewId()
-        setText(label)
-        textSize = 15f
-        minHeight = activity.dp(48)
-    }
+    private fun string(id: Int, vararg args: Any): String = activity.getString(id, *args)
 
-    private fun edit(type: Int): EditText = EditText(activity).apply {
-        id = View.generateViewId()
-        inputType = type
-        setSingleLine(true)
-        textSize = 16f
-        minHeight = activity.dp(48)
-    }
-
-    private fun dateEdit(): EditText = edit(InputType.TYPE_NULL).apply {
-        isFocusable = false
-        setOnClickListener { pickDateTime(this) }
-    }
-
-    private fun spinner(entries: Int): Spinner = Spinner(activity).apply {
-        adapter = ArrayAdapter(
-            activity,
-            android.R.layout.simple_spinner_item,
-            resources.getStringArray(entries)
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-        minimumHeight = activity.dp(48)
-    }
-
-    private fun field(label: Int, edit: EditText): LinearLayout = activity.column().apply {
-        addView(label(label).apply { labelFor = edit.id })
-        addView(edit)
-        addView(errorText(edit))
-    }
-
-    private fun errorText(field: View): TextView = activity.text(size = 13f, color = R.color.danger).apply {
-        visibility = View.GONE
-        fieldErrors[field] = this
-    }
-
-    private fun pickDateTime(target: EditText) {
-        val zone = ZoneId.systemDefault()
-        val millis = TimeUtils.parseDisplay(target.text.toString()) ?: TimeUtils.defaultStartMillis()
-        val base = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), zone)
-        DatePickerDialog(activity, { _, year, month, day ->
-            TimePickerDialog(activity, { _, hour, minute ->
-                val picked = LocalDateTime.of(year, month + 1, day, hour, minute).atZone(zone)
-                target.setText(TimeUtils.formatDisplay(picked.toInstant().toEpochMilli()))
-            }, base.hour, base.minute, true).show()
-        }, base.year, base.monthValue - 1, base.dayOfMonth).show()
-    }
+    private fun strings(id: Int) = activity.resources.getStringArray(id).toList()
 
     companion object {
+        private const val UNKNOWN = "—"
         private const val DEFAULT_BYTES_PER_IMAGE = 2_000_000L
+        private const val DEFAULT_DURATION_MILLIS = 30L * 60L * 1000L
         private const val DOZE_SAFE_INTERVAL_MILLIS = 10L * 60L * 1000L
+
+        // In the order of R.array.interval_shortcuts and R.array.duration_shortcuts.
+        private val INTERVAL_SHORTCUTS = listOf(
+            10L to CaptureInterval.SECONDS, 1L to CaptureInterval.MINUTES, 30L to CaptureInterval.MINUTES,
+            1L to CaptureInterval.HOURS, 1L to CaptureInterval.DAYS
+        )
+        private val DURATION_SHORTCUTS = listOf(
+            30L to CapturePeriod.MINUTES, 1L to CapturePeriod.HOURS, 1L to CapturePeriod.DAYS,
+            7L to CapturePeriod.DAYS, 30L to CapturePeriod.DAYS, 365L to CapturePeriod.DAYS
+        )
+        private val COUNT_SHORTCUTS = listOf(100L, 300L, 600L, 1000L)
+
         private const val KEY_TEXTS = "form_texts"
-        private const val KEY_START_LATER = "form_start_later"
-        // Dates in the form have four-digit years.
-        private const val MAX_DATE = 253_402_300_799_999L
-        private const val KEY_MODE = "form_end_mode"
-        private const val KEY_PERIOD = "form_duration_unit"
-        private const val KEY_UNIT = "form_unit"
+        private const val KEY_CHOICES = "form_choices"
+        private const val KEY_EDITOR = "form_editor"
         private const val KEY_BLACKOUT = "form_blackout"
-        private const val KEY_DETAILS = "form_details"
         private const val KEY_MEASURED_BYTES = "measured_bytes"
         private const val KEY_MEASURED_QUALITY = "measured_quality"
     }

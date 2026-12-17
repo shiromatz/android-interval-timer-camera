@@ -2,29 +2,12 @@
 <resources>
     <string name="app_name">LongIntervalCamera</string>
 
-    <string-array name="interval_units">
-        <item>時間</item>
-        <item>分</item>
-        <item>秒</item>
-    </string-array>
-
-    <string name="label_start_datetime">撮影開始日時</string>
-    <string name="label_end_datetime">撮影終了日時</string>
-    <string name="label_capture_interval">撮影間隔</string>
-    <string name="label_capture_interval_seconds">撮影間隔（%1$d〜%2$d）</string>
     <string name="label_jpeg_quality">JPEG品質</string>
-    <string name="label_save_folder_name">保存先フォルダ名</string>
-    <string name="label_min_battery_percent">最低バッテリー残量</string>
-    <string name="label_min_free_space_gb">最低空き容量(GB)</string>
-    <string name="label_blackout_mode">画面暗転モード</string>
-    <string name="label_next_capture">次回撮影</string>
 
     <string name="button_start_capture">撮影開始</string>
     <string name="button_pause">一時停止</string>
     <string name="button_resume">再開</string>
     <string name="button_stop">停止</string>
-    <string name="button_blackout_display">黒画面表示</string>
-    <string name="button_show_log">ログ表示</string>
     <string name="button_open_latest_image">最新画像を開く</string>
     <string name="button_start">開始</string>
     <string name="button_cancel">キャンセル</string>
@@ -34,21 +17,10 @@
 
     <string name="permission_required">カメラと通知の権限が必要です。</string>
     <string name="start_session_title">撮影セッションを開始します</string>
-    <string name="start_session_message">間隔 %1$s\n%2$s\n%3$s\n\n撮影中は通知が表示されます。端末の省電力設定により撮影時刻が遅れる場合があります。</string>
-    <string name="short_interval_notice">%1$s\n\n容量は1枚%2$sで試算しています。撮影を安定させるには、画面暗転モードを使い、画面を消さずに撮影してください。</string>
     <string name="one_second_warning">1秒間隔で撮影すると、端末が熱くなり、電池の消耗が早まることがあります。撮影や保存が間に合わない場合は、次の撮影をスキップします。</string>
     <string name="short_interval_warning">撮影間隔が短いと、端末が熱くなり、電池の消耗が早まることがあります。</string>
     <string name="stop_session_title">撮影セッションを停止しますか？</string>
     <string name="stop_session_message">停止後も撮影済み画像とログは保存されます。</string>
-
-    <string name="validation_datetime_format">日時は yyyy-MM-dd HH:mm 形式で指定してください。</string>
-    <string name="validation_end_after_start">終了日時は開始日時以降にしてください。</string>
-    <string name="validation_end_future">終了日時は現在より後にしてください。</string>
-    <string name="validation_interval_positive">撮影間隔には1以上の有効な数値を入力してください。</string>
-    <string name="validation_interval_seconds">撮影間隔は%1$d〜%2$d秒で指定してください。1分以上の場合は「分」か「時間」を選んでください。</string>
-    <string name="validation_jpeg_quality">JPEG品質は1から100で指定してください。</string>
-    <string name="validation_battery">最低バッテリー残量は0から100で指定してください。</string>
-    <string name="validation_free_space">最低空き容量は0以上で指定してください。</string>
 
     <string name="no_log">ログはまだありません。</string>
     <string name="no_image_app">画像を開けるアプリが見つかりません。</string>
@@ -126,84 +98,33 @@
     <string name="notification_error_title">撮影がエラーで停止しました</string>
     <string name="notification_interrupted_title">撮影が中断しています</string>
 
-    <string-array name="capture_periods">
-        <item>1時間</item>
-        <item>1日</item>
-        <item>1週間</item>
-        <item>30日</item>
-    </string-array>
-    <string-array name="duration_units">
-        <item>秒</item>
-        <item>分</item>
-        <item>時間</item>
-        <item>日</item>
-    </string-array>
-    <string name="label_end_condition">撮影終了条件</string>
     <string name="mode_duration">期間</string>
-    <string name="mode_date">終了日時</string>
-    <string name="mode_count">枚数</string>
     <string name="mode_manual">手動</string>
     <string name="label_target_count">目標保存枚数</string>
-    <string name="count_preset">%1$d枚</string>
-    <string name="validation_duration">期間は1以上の整数で、終了日時が表示できる範囲で指定してください。</string>
-    <string name="validation_count">枚数は1以上の整数で、終了見込みが表示できる範囲で指定してください。</string>
     <string name="duration_days">%1$d日 %2$s</string>
-    <string name="count_summary">目標%1$d枚・約%2$s</string>
-    <string name="count_schedule">%1$s 〜 %2$s（最短 %3$s）\n保存に失敗したり、撮影を見送ったりすると終了が遅れます。</string>
-    <string name="manual_rate">1時間あたり約%1$s枚・約%2$s</string>
-    <string name="manual_start">開始 %1$s</string>
     <string name="manual_notice">手動で停止するまで撮影を続けます。空き容量にご注意ください。</string>
     <string name="manual_saved">手動停止・保存済み%1$d枚</string>
     <string name="remaining_count">残り%1$d枚</string>
-    <string name="remaining_eta">%1$s・終了見込み %2$s</string>
     <string name="pause_failures">撮影や保存の失敗が続いたため一時停止しました。カメラと空き容量を確認してください。</string>
     <string name="pause_uncertain">最後の1枚が保存された可能性があります。画像を確認し、足りない場合だけ再開してください。</string>
     <string name="new_session">新しい撮影</string>
-    <string name="label_start">開始</string>
     <string name="start_now">今すぐ</string>
     <string name="start_later">日時を指定</string>
-    <string name="label_period">撮影期間</string>
-    <string name="estimate_summary">約%1$d枚・約%2$s</string>
-    <string name="estimate_schedule">%1$s 〜 %2$s（%3$s）</string>
-    <string name="estimate_unavailable">開始・間隔・終了条件を確認してください</string>
-    <string name="device_check">端末の確認</string>
-    <string name="check_charging">充電中（%1$d%%）</string>
     <string name="check_not_charging">充電していません（%1$d%%）。長時間の撮影では充電してください。</string>
-    <string name="check_storage_ok">空き容量 %1$s</string>
     <string name="check_storage_low">空き容量 %1$s。途中で不足する可能性があります。</string>
     <string name="check_screen_off">画面が消えると撮影が遅れることがあります。短い間隔では画面暗転モードをおすすめします。</string>
     <string name="check_power_ok">バッテリー最適化の対象外です</string>
     <string name="check_power_limited">バッテリー最適化により、撮影が遅れたり止まったりすることがあります。</string>
-    <string name="details_show">詳細設定を表示</string>
-    <string name="details_hide">詳細設定を閉じる</string>
     <string name="folder_auto_hint">自動（開始日時）</string>
     <string name="previous_session">前回の撮影</string>
-    <string name="previous_session_summary">%1$s・%2$d枚</string>
     <string name="button_images">画像</string>
-    <string name="button_end_session">撮影を終了</string>
-    <string name="active_until">%1$s まで</string>
     <string name="active_paused_hint">再開すると、次の予定時刻から撮影を続けます。</string>
-    <string name="active_count">%1$d / %2$d枚</string>
-    <string name="active_missed">失敗・見送り: %1$d</string>
-    <string name="active_latest">%1$s  %2$s</string>
-    <string name="active_device">バッテリー %1$d%%（%2$s）・空き %3$s</string>
-    <string name="active_power_limited">⚠ バッテリー最適化により、撮影が遅れることがあります。</string>
-    <string name="charging">充電中</string>
-    <string name="not_charging">充電していません</string>
-    <string name="countdown_due">まもなく</string>
-    <string name="countdown_seconds">あと%1$d秒</string>
-    <string name="countdown_minutes">あと%1$d分</string>
-    <string name="countdown_hours">あと%1$d時間%2$d分</string>
-    <string name="countdown_days">あと%1$d日%2$d時間</string>
 
-    <string name="button_test_shot">試し撮りで構図を確認</string>
     <string name="test_shot_title">試し撮り</string>
     <string name="test_shot_taking">撮影しています…</string>
     <string name="test_shot_size">%1$s。この画像は保存されません。</string>
     <string name="test_shot_retake">撮り直す</string>
     <string name="test_shot_done">完了</string>
-    <string name="estimate_basis_default">容量は1枚%1$sで計算</string>
-    <string name="estimate_basis_measured">容量は試し撮りの1枚%1$sで計算</string>
     <string name="folder_select">選択</string>
     <string name="folder_cancel_selection">選択をやめる</string>
     <string name="folder_select_all">すべて選択</string>
@@ -225,4 +146,155 @@
         <item>ライト</item>
         <item>ダーク</item>
     </string-array>
+
+    <string name="label_capture_interval">撮影間隔</string>
+    <string name="label_save_folder_name">フォルダ名</string>
+    <string name="label_min_battery_percent">電池残量の下限（%）</string>
+    <string name="label_min_free_space_gb">空き容量の下限（GB）</string>
+    <string name="label_blackout_mode">撮影中は画面を暗くする</string>
+    <string name="blackout_note">長押しで元に戻ります</string>
+    <string name="label_next_capture">次の撮影</string>
+    <string name="button_blackout_display">画面を暗くする</string>
+    <string name="button_show_log">ログ</string>
+    <string name="button_end_session">終了</string>
+    <string name="button_done">決定</string>
+    <string name="button_back">戻る</string>
+    <string name="decrease">減らす</string>
+    <string name="increase">増やす</string>
+    <string name="options_title">詳細設定</string>
+    <string name="options_photos">保存する画像</string>
+    <string name="options_limits">撮影をやめる条件</string>
+    <string name="options_app">アプリと端末</string>
+    <string name="jpeg_quality_note">高いほどきれいで、容量が増えます</string>
+    <string name="low_battery_title">電池が少ないとき</string>
+    <string name="low_battery_note">下回る間は見送り、充電後に再開</string>
+    <string name="low_space_title">空き容量が少ないとき</string>
+    <string name="low_space_note">下回ったら撮影を停止します</string>
+    <string name="language_tag">ja</string>
+    <string name="pattern_date">M/d</string>
+    <string name="pattern_date_year">yyyy/M/d</string>
+    <string name="date_and_time">%1$s %2$s</string>
+    <string name="date_separator">/</string>
+    <string name="sentence_value_description">%1$s、%2$s</string>
+    <string name="change_start">開始を変更</string>
+    <string name="change_interval">撮影間隔を変更</string>
+    <string name="change_end">終了を変更</string>
+    <string name="start_now_before"></string>
+    <string name="start_now_value">今すぐ</string>
+    <string name="start_now_after"></string>
+    <string name="start_later_before"></string>
+    <string name="start_later_after">から</string>
+    <string name="interval_before"></string>
+    <string name="interval_after">ごとに</string>
+    <string name="duration_before"></string>
+    <string name="duration_after">のあいだ撮る</string>
+    <string name="until_date_before"></string>
+    <string name="until_date_after">まで撮る</string>
+    <string name="until_count_before"></string>
+    <string name="until_count_after">になるまで撮る</string>
+    <string name="until_manual_before"></string>
+    <string name="until_manual_value">止める</string>
+    <string name="until_manual_after">まで撮り続ける</string>
+    <string name="label_start">いつ始めますか</string>
+    <string name="label_end_condition">いつ終わりますか</string>
+    <string name="label_date">日付</string>
+    <string name="label_time">時刻</string>
+    <string name="label_start_date">開始日</string>
+    <string name="label_start_time">開始時刻</string>
+    <string name="label_end_date">終了日</string>
+    <string name="label_end_time">終了時刻</string>
+    <string name="choose_date">カレンダーから選ぶ</string>
+    <string name="choose_time">時計から選ぶ</string>
+    <string name="mode_date">日時</string>
+    <string name="mode_count">枚数</string>
+    <string name="approximate_photos">約%1$s</string>
+    <string name="approximate_size">約%1$s</string>
+    <string name="ends_at">%1$s に終わります</string>
+    <string name="ends_at_earliest">早ければ %1$s に終わります</string>
+    <string name="single_photo">間隔のほうが長いため、1枚だけ撮ります</string>
+    <string name="storage_short">空き容量が足りません</string>
+    <string name="manual_free_space">空き容量にご注意ください</string>
+    <string name="rate_per_hour">1時間に約%1$s</string>
+    <string name="rate_per_day">1日に約%1$s</string>
+    <string name="rate_slow">%1$sに1枚</string>
+    <string name="estimate_unavailable">設定を確認</string>
+    <string name="validation_start_format">開始は 2026/12/18 と 6:00 のように入力してください。</string>
+    <string name="validation_end_format">終了は 2026/12/18 と 14:00 のように入力してください。</string>
+    <string name="validation_start_past">開始は現在より後にしてください。</string>
+    <string name="validation_end_after_start">終了は開始より後にしてください。</string>
+    <string name="validation_interval_seconds">秒は%1$d〜%2$dで入力するか、単位を「分」にしてください。</string>
+    <string name="validation_interval_positive">撮影間隔は1以上にしてください。</string>
+    <string name="validation_duration">期間は1以上で、長すぎない値にしてください。</string>
+    <string name="validation_count">枚数は1以上で、多すぎない値にしてください。</string>
+    <string name="validation_jpeg_quality">詳細設定のJPEG品質は1〜100にしてください。</string>
+    <string name="validation_battery">詳細設定の電池残量は0〜100にしてください。</string>
+    <string name="validation_free_space">詳細設定の空き容量は0以上にしてください。</string>
+    <string name="button_test_shot">試し撮り</string>
+    <string name="test_shot_note">構図と1枚の容量を確認</string>
+    <string name="test_shot_measured">試し撮りの1枚%1$sで容量を計算</string>
+    <string name="device_ready">端末の準備ができています</string>
+    <string name="device_ready_detail">充電中 %1$d%%、空き %2$s</string>
+    <string name="device_check">端末を確認してください</string>
+    <string name="previous_session_summary">%1$s、%2$s</string>
+    <string name="active_count">%1$s / %2$s</string>
+    <string name="active_until">%1$s まで</string>
+    <string name="active_eta">%1$s ごろ終了</string>
+    <string name="active_manual">止めるまで続けます</string>
+    <string name="active_failed">%1$s は失敗</string>
+    <string name="active_missed">失敗・見送り %1$d</string>
+    <string name="active_taken">%1$s に撮影</string>
+    <string name="active_no_photo">最初の1枚がここに表示されます</string>
+    <string name="active_device">電池 %1$d%%　空き %2$s</string>
+    <string name="active_device_charging">充電中 %1$d%%　空き %2$s</string>
+    <string name="active_power_limited">バッテリー最適化により、撮影が遅れることがあります。</string>
+    <string name="countdown_due">まもなく</string>
+    <string name="countdown_seconds">%1$d秒</string>
+    <string name="countdown_minutes">%1$d分</string>
+    <string name="countdown_hours">%1$d時間%2$d分</string>
+    <string name="countdown_days">%1$d日%2$d時間</string>
+    <string-array name="time_units">
+        <item>秒</item>
+        <item>分</item>
+        <item>時間</item>
+        <item>日</item>
+    </string-array>
+    <string-array name="interval_shortcuts">
+        <item>10秒</item>
+        <item>1分</item>
+        <item>30分</item>
+        <item>1時間</item>
+        <item>1日</item>
+    </string-array>
+    <string-array name="duration_shortcuts">
+        <item>30分</item>
+        <item>1時間</item>
+        <item>1日</item>
+        <item>1週間</item>
+        <item>30日</item>
+        <item>365日</item>
+    </string-array>
+    <plurals name="interval_days">
+        <item quantity="other">%1$d日</item>
+    </plurals>
+    <plurals name="unit_seconds">
+        <item quantity="other">秒</item>
+    </plurals>
+    <plurals name="unit_minutes">
+        <item quantity="other">分</item>
+    </plurals>
+    <plurals name="unit_hours">
+        <item quantity="other">時間</item>
+    </plurals>
+    <plurals name="unit_days">
+        <item quantity="other">日</item>
+    </plurals>
+    <plurals name="unit_photos">
+        <item quantity="other">枚</item>
+    </plurals>
+    <plurals name="photos">
+        <item quantity="other">%1$,d枚</item>
+    </plurals>
+    <string name="start_session_message">撮影中は通知が表示されます。端末の省電力設定により、撮影が遅れることがあります。</string>
+    <string name="short_interval_notice">%1$s\n\n撮影を安定させるには、撮影中は画面を暗くする設定をオンにしてください。</string>
+    <string name="count_delay_note">保存に失敗したり、撮影を見送ったりすると、そのぶん終わりが遅れます。</string>
 </resources>

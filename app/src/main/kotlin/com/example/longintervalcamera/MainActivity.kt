@@ -1,22 +1,31 @@
 package com.example.longintervalcamera
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.widget.Button
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import com.example.longintervalcamera.data.CaptureResult
+import com.example.longintervalcamera.data.EndCondition
 import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
@@ -25,18 +34,20 @@ import com.example.longintervalcamera.notification.SessionNotifier
 import com.example.longintervalcamera.scheduler.CaptureAlarmScheduler
 import com.example.longintervalcamera.service.CaptureForegroundService
 import com.example.longintervalcamera.storage.ImageStorageManager
-import com.example.longintervalcamera.ui.AppTheme
 import com.example.longintervalcamera.ui.ActivePanel
+import com.example.longintervalcamera.ui.AppTheme
 import com.example.longintervalcamera.ui.FileIntents
 import com.example.longintervalcamera.ui.Formats
 import com.example.longintervalcamera.ui.ImageLoader
+import com.example.longintervalcamera.ui.OptionsPanel
 import com.example.longintervalcamera.ui.SessionText
 import com.example.longintervalcamera.ui.SetupPanel
 import com.example.longintervalcamera.ui.column
 import com.example.longintervalcamera.ui.dp
-import com.example.longintervalcamera.ui.padForSystemBars
-import com.example.longintervalcamera.ui.primaryButton
+import com.example.longintervalcamera.ui.heading
+import com.example.longintervalcamera.ui.iconButton
 import com.example.longintervalcamera.ui.showIf
+import com.example.longintervalcamera.ui.systemBarInsets
 import com.example.longintervalcamera.util.BatteryUtils
 import com.example.longintervalcamera.util.CaptureInterval
 import com.example.longintervalcamera.util.SessionMath
@@ -51,14 +62,14 @@ class MainActivity : android.app.Activity() {
     private lateinit var images: ImageLoader
     private lateinit var setup: SetupPanel
     private lateinit var active: ActivePanel
-    private lateinit var scroll: ScrollView
-    private lateinit var startButton: Button
-    private lateinit var resumeButton: Button
-    private lateinit var blackoutButton: Button
+    private lateinit var options: OptionsPanel
+    private lateinit var optionsScreen: View
 
     private val handler = Handler(Looper.getMainLooper())
     private var pendingAction = PendingAction.NONE
     private var showingActive: Boolean? = null
+    private var showingOptions = false
+    private var backCallback: OnBackInvokedCallback? = null
     private val refreshRunnable = object : Runnable {
         override fun run() {
             refresh()
@@ -83,6 +94,7 @@ class MainActivity : android.app.Activity() {
         savedInstanceState?.let {
             setup.restore(it)
             pendingAction = PendingAction.entries[it.getInt(KEY_PENDING_ACTION)]
+            showingOptions = it.getBoolean(KEY_OPTIONS)
         }
         maybeShowBatteryGuidance()
     }
@@ -106,6 +118,7 @@ class MainActivity : android.app.Activity() {
         super.onSaveInstanceState(outState)
         setup.save(outState)
         outState.putInt(KEY_PENDING_ACTION, pendingAction.ordinal)
+        outState.putBoolean(KEY_OPTIONS, showingOptions)
     }
 
     override fun onRequestPermissionsResult(
@@ -148,12 +161,16 @@ class MainActivity : android.app.Activity() {
     }
 
     private fun buildContent(): View {
+        options = OptionsPanel(this) { setup.onFormChanged() }
         setup = SetupPanel(
             activity = this,
             storageManager = storageManager,
+            options = options,
+            onOpenOptions = { showOptions(true) },
             onTestShot = ::testShotClicked,
             onShowImages = ::openSaveFolder,
-            onShowLog = ::openLog
+            onStart = ::startClicked,
+            onEditorChanged = ::updateBackHandling
         )
         active = ActivePanel(
             activity = this,
@@ -163,31 +180,43 @@ class MainActivity : android.app.Activity() {
                 CaptureForegroundService.pause(this)
                 refresh()
             },
+            onResume = ::resumeClicked,
+            onBlackout = ::openBlackout,
             onShowImages = ::openSaveFolder,
             onShowLog = ::openLog,
             onStop = ::confirmStop,
             onOpenImage = { FileIntents.openImage(this, it) }
         )
-        startButton = primaryButton(getString(R.string.button_start_capture), ::startClicked)
-        resumeButton = primaryButton(getString(R.string.button_resume), ::resumeClicked)
-        blackoutButton = primaryButton(getString(R.string.button_blackout_display), ::openBlackout)
-
-        val body = column().apply {
-            setPadding(dp(16), 0, dp(16), dp(16))
-            addView(setup.view)
-            addView(active.view)
+        val optionsHeader = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(getColor(R.color.header))
+            addView(iconButton(R.drawable.ic_back, R.string.button_back) { showOptions(false) }, dp(48), dp(48))
+            addView(heading(getString(R.string.options_title)))
         }
-        scroll = ScrollView(this).apply { addView(body) }
-        val footer = column().apply {
-            setPadding(dp(16), dp(4), dp(16), dp(8))
-            addView(startButton)
-            addView(resumeButton)
-            addView(blackoutButton)
+        val optionsScroll = ScrollView(this).apply {
+            defaultFocusHighlightEnabled = false
+            addView(options.view)
         }
-        return column().apply {
-            addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(footer)
-            padForSystemBars()
+        optionsScreen = column().apply {
+            setBackgroundColor(getColor(R.color.background))
+            isSaveFromParentEnabled = false
+            visibility = View.GONE
+            addView(optionsHeader)
+            addView(optionsScroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+        // Screens colour the area behind the system bars themselves, so each one gets the insets.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        return FrameLayout(this).apply {
+            listOf(setup.view, active.view, optionsScreen).forEach { addView(it, MATCH_PARENT, MATCH_PARENT) }
+            active.view.visibility = View.GONE
+            ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+                val area = systemBarInsets(insets)
+                setup.applyInsets(area)
+                active.applyInsets(area)
+                optionsHeader.setPadding(dp(8) + area.left, dp(8) + area.top, dp(24) + area.right, dp(8))
+                optionsScroll.setPadding(area.left, 0, area.right, area.bottom)
+                insets
+            }
         }
     }
 
@@ -198,16 +227,61 @@ class MainActivity : android.app.Activity() {
             // Once a session ends, the form is for the next one.
             if (showingActive == true) setup.applyDefaults(session)
             showingActive = unfinished
-            setup.view.showIf(!unfinished)
-            active.view.showIf(unfinished)
-            scroll.scrollTo(0, 0)
+            if (unfinished) showingOptions = false
+            showScreen()
         }
         if (session != null && unfinished) active.refresh(session) else setup.refresh(session)
+        if (showingOptions) options.refresh()
+    }
 
-        val paused = session?.status == SessionStatus.PAUSED
-        startButton.showIf(!unfinished)
-        resumeButton.showIf(unfinished && paused)
-        blackoutButton.showIf(unfinished && !paused)
+    private fun showOptions(show: Boolean) {
+        if (!show) {
+            currentFocus?.clearFocus()
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(optionsScreen.windowToken, 0)
+        }
+        showingOptions = show
+        if (show) options.refresh()
+        showScreen()
+    }
+
+    private fun showScreen() {
+        val session = showingActive == true
+        setup.view.showIf(!session && !showingOptions)
+        optionsScreen.showIf(!session && showingOptions)
+        active.view.showIf(session)
+        // The session screen is black even in the light theme.
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !session && !night
+            isAppearanceLightNavigationBars = !session && !night
+        }
+        updateBackHandling()
+    }
+
+    private fun hasInnerScreen() = showingActive != true && (showingOptions || setup.isEditing)
+
+    private fun closeInnerScreen() = if (showingOptions) showOptions(false) else setup.closeEditor()
+
+    // Registered only while something can be closed, so that going back otherwise leaves the app as usual.
+    private fun updateBackHandling() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val needed = hasInnerScreen()
+        val current = backCallback
+        if (needed && current == null) {
+            backCallback = OnBackInvokedCallback { closeInnerScreen() }.also {
+                onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
+            }
+        } else if (!needed && current != null) {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(current)
+            backCallback = null
+        }
+    }
+
+    @Deprecated("Used before Android 16; newer versions call the registered callback")
+    @SuppressLint("GestureBackNavigation")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (hasInnerScreen()) closeInnerScreen() else super.onBackPressed()
     }
 
     private fun startClicked() {
@@ -221,20 +295,13 @@ class MainActivity : android.app.Activity() {
     }
 
     private fun confirmStart(config: SessionConfig) {
-        val estimate = SessionText.estimate(
-            this, config.endCondition, config.startTimeMillis, config.intervalMillis,
-            TimeUtils.nowMillis(), setup.bytesPerImage
-        )
-        val summary = getString(
-            R.string.start_session_message, Formats.interval(this, config.intervalMillis),
-            estimate.summary, estimate.schedule
-        )
         val message = buildString {
-            append(summary)
-            if (estimate.totalBytes == null) append("\n\n" + getString(R.string.manual_notice))
+            append(setup.summary())
+            append("\n\n" + getString(R.string.start_session_message))
+            if (config.endCondition is EndCondition.Count) append("\n" + getString(R.string.count_delay_note))
             if (CaptureInterval.isShort(config.intervalMillis)) {
                 val warning = if (config.intervalMillis == 1_000L) R.string.one_second_warning else R.string.short_interval_warning
-                append("\n\n" + getString(R.string.short_interval_notice, getString(warning), Formats.bytes(setup.bytesPerImage)))
+                append("\n\n" + getString(R.string.short_interval_notice, getString(warning)))
             }
         }
 
@@ -413,6 +480,7 @@ class MainActivity : android.app.Activity() {
 
     companion object {
         private const val KEY_PENDING_ACTION = "pending_action"
+        private const val KEY_OPTIONS = "showing_options"
         private const val REQUEST_PERMISSIONS = 9001
         private const val REQUEST_TEST_SHOT = 9002
         private const val ACTIVE_REFRESH_MILLIS = 1_000L
