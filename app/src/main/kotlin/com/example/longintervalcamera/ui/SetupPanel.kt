@@ -150,10 +150,13 @@ class SetupPanel(
         addView(startButton)
         addView(doneButton)
     }
+    // Sits behind the status bar outside the scroll, so the form never scrolls under the clock.
+    private val statusBar = View(activity).apply { setBackgroundColor(activity.getColor(R.color.header)) }
     val view: LinearLayout = activity.column().apply {
         setBackgroundColor(activity.getColor(R.color.background))
         // The form is restored by hand, so generated view ids must not be matched to old state.
         isSaveFromParentEnabled = false
+        addView(statusBar, MATCH_PARENT, 0)
         addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         addView(footer)
     }
@@ -169,7 +172,8 @@ class SetupPanel(
     fun applyInsets(area: Insets) {
         val left = activity.dp(24) + area.left
         val right = activity.dp(24) + area.right
-        header.setPadding(left, activity.dp(12) + area.top, right, activity.dp(18))
+        statusBar.layoutParams = statusBar.layoutParams.apply { height = area.top }
+        header.setPadding(left, activity.dp(12), right, activity.dp(18))
         lower.setPadding(left, activity.dp(16), right, activity.dp(16))
         footer.setPadding(left, activity.dp(8), right, activity.dp(16) + area.bottom)
     }

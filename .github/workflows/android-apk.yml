@@ -107,7 +107,7 @@ jobs:
         run: |
           mkdir -p artifacts
           cp app/build/outputs/apk/release/app-release.apk artifacts/LongIntervalCamera-release.apk
-          sha256sum artifacts/LongIntervalCamera-release.apk > artifacts/LongIntervalCamera-release.apk.sha256
+          (cd artifacts && sha256sum LongIntervalCamera-release.apk > LongIntervalCamera-release.apk.sha256)
 
       - name: Upload release APK artifact
         if: ${{ needs.plan.outputs.skip_build != 'true' && (startsWith(github.ref, 'refs/tags/')) }}
