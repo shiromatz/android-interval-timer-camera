@@ -27,10 +27,10 @@ import androidx.lifecycle.LifecycleRegistry
 import com.example.longintervalcamera.data.CaptureResult
 import com.example.longintervalcamera.storage.ImageCaptureTarget
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import android.hardware.camera2.CaptureResult as Camera2Result
 
@@ -38,8 +38,7 @@ class CameraCaptureManager(private val context: Context) {
     private val debug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     private var boundCamera: BoundCamera? = null
 
-    // Short intervals keep the camera open and favour speed. Longer ones open it for each photo and
-    // favour quality. [createTarget] runs once the camera is ready, so it can use the current time.
+    // [createTarget] runs after the camera warm-up so it can use the current time.
     // [onRequested] runs just before the photo is requested. Cancelling after that does not stop
     // the photo from being saved.
     // The service serializes requests and cancels the current one before releasing the camera.
@@ -56,27 +55,31 @@ class CameraCaptureManager(private val context: Context) {
         var retain = false
         var target: ImageCaptureTarget? = null
         return try {
-            if (!keepBound || camera == null || camera.jpegQuality != quality) {
+            val warmup = if (!keepBound || camera == null || camera.jpegQuality != quality) {
                 release()
-                camera = BoundCamera(ProcessCameraProvider.awaitInstance(context), quality, fast = keepBound)
+                camera = BoundCamera(ProcessCameraProvider.awaitInstance(context), quality)
                 boundCamera = camera
                 camera.bind()
+                // If metering never settles, take the photo and keep the original schedule.
+                camera.tracker.await(SETTLE_TIMEOUT_MILLIS).name
+            } else {
+                "REUSED"
             }
-            // A camera that never settles, for example in complete darkness, still takes the photo.
-            withTimeoutOrNull(SETTLE_TIMEOUT_MILLIS) { camera.settled.await() }
+            currentCoroutineContext().ensureActive()
             val readyMs = SystemClock.elapsedRealtime()
             val output = createTarget()
             target = output
+            val options = outputOptions(output)
 
             onRequested()
             var startedMs = 0L
             val saved = camera.imageCapture.takePicture(
-                outputFileOptions = outputOptions(output),
+                outputFileOptions = options,
                 onCaptureStarted = { startedMs = SystemClock.elapsedRealtime() }
             )
             if (debug) {
                 val savedMs = SystemClock.elapsedRealtime()
-                Log.d("IntervalCapture", "requestMs=$requestMs readyMs=$readyMs startedMs=$startedMs savedMs=$savedMs")
+                Log.d("IntervalCapture", "requestMs=$requestMs readyMs=$readyMs startedMs=$startedMs savedMs=$savedMs warmup=$warmup")
             }
             withContext(Dispatchers.IO) { clearPending(output, saved.savedUri) }
             retain = keepBound
@@ -147,36 +150,33 @@ class CameraCaptureManager(private val context: Context) {
 
     private class BoundCamera(
         private val provider: ProcessCameraProvider,
-        val jpegQuality: Int,
-        fast: Boolean
+        val jpegQuality: Int
     ) : LifecycleOwner {
         override val lifecycle = LifecycleRegistry(this)
-        val settled = CompletableDeferred<Unit>()
+        val tracker = SettleTracker()
         val imageCapture: ImageCapture = ImageCapture.Builder()
-            .setCaptureMode(
-                if (fast) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY
-            )
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
             .setJpegQuality(jpegQuality)
             .also(::watchUntilSettled)
             .build()
 
         @OptIn(ExperimentalCamera2Interop::class)
         private fun watchUntilSettled(builder: ImageCapture.Builder) {
-            val tracker = SettleTracker()
             val callback = object : CameraCaptureSession.CaptureCallback() {
                 override fun onCaptureCompleted(
                     session: CameraCaptureSession,
                     request: CaptureRequest,
                     result: TotalCaptureResult
                 ) {
-                    if (settled.isCompleted) return
-                    val ready = tracker.onFrame(
+                    if (tracker.isFinished) return
+                    tracker.onFrame(
+                        aeMode = result[Camera2Result.CONTROL_AE_MODE],
                         aeState = result[Camera2Result.CONTROL_AE_STATE],
                         afMode = result[Camera2Result.CONTROL_AF_MODE],
                         afState = result[Camera2Result.CONTROL_AF_STATE],
+                        awbMode = result[Camera2Result.CONTROL_AWB_MODE],
                         awbState = result[Camera2Result.CONTROL_AWB_STATE]
                     )
-                    if (ready) settled.complete(Unit)
                 }
             }
             Camera2Interop.Extender(builder).setSessionCaptureCallback(callback)
@@ -188,6 +188,7 @@ class CameraCaptureManager(private val context: Context) {
         }
 
         fun close() {
+            tracker.close()
             provider.unbind(imageCapture)
             lifecycle.currentState = Lifecycle.State.DESTROYED
         }
