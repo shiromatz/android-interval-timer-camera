@@ -57,9 +57,13 @@ Tap `Photos` to see photos, newest first. Tap a photo to open it. To share or de
 
 The app notifies you when a session finishes, stops because of an error, or is interrupted by a device restart.
 
+Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for auto exposure, autofocus, and auto white balance to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
+
 ### Capturing every few seconds
 
-Select `sec` and enter 1–59. Start and end times still use whole minutes. If the camera is still capturing or saving a photo when the next shot is due, the app skips that shot.
+Select `sec` and enter 1–59. Start and end times still use whole minutes. The camera stays open between shots, so the app waits only when it opens or reopens the camera.
+
+If the next shot is due while the app is still preparing the camera, capturing, or saving a photo, the app skips that shot and keeps the original schedule. Shots skipped this way do not appear in the missed capture count or as separate CSV entries.
 
 At a **1-second interval**, the confirmation screen warns that the device may heat up and some shots may be missed.
 

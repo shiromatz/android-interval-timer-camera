@@ -259,7 +259,7 @@ class CaptureForegroundService : Service() {
         val sessionDirectory = storageManager.sessionDirectory(runningConfig)
         val batteryPercent = BatteryUtils.batteryPercent(this)
         val freeSpaceBytes = StorageUtils.freeSpaceBytes(sessionDirectory)
-        val actualTime = TimeUtils.nowMillis()
+        var actualTime = TimeUtils.nowMillis()
 
         if (batteryPercent < runningConfig.minBatteryPercent) {
             cameraCaptureManager.release()
@@ -302,17 +302,20 @@ class CaptureForegroundService : Service() {
             return
         }
 
-        val target = storageManager.imageTarget(runningConfig, actualTime)
         val outcome = withTimeoutOrNull(CAPTURE_TIMEOUT_MILLIS) {
             cameraCaptureManager.capture(
-                target,
-                runningConfig.jpegQuality,
+                createTarget = {
+                    // Preparing the camera takes a moment, so the time is read again for the photo.
+                    actualTime = TimeUtils.nowMillis()
+                    storageManager.imageTarget(runningConfig, actualTime)
+                },
+                jpegQuality = runningConfig.jpegQuality,
                 keepBound = short,
                 onRequested = { shotJob = captureJob }
             )
         } ?: CameraCaptureOutcome(
             result = CaptureResult.FAILED_CAPTURE,
-            file = target.file,
+            file = null,
             errorType = "CaptureTimeout",
             errorMessage = "Capture did not finish within ${CAPTURE_TIMEOUT_MILLIS / 1000} seconds"
         )
