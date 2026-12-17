@@ -5,6 +5,7 @@ import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 
 /** Reads typed dates and times. Accepts 2026/12/18 and 2026-12-18, and full-width digits. */
 object DateTimeInput {
@@ -35,11 +36,18 @@ object DateTimeInput {
         return day.atTime(clock).atZone(zone).toInstant().toEpochMilli()
     }
 
-    fun formatDate(date: LocalDate, separator: String): String =
-        listOf("%04d".format(date.year), "%02d".format(date.monthValue), "%02d".format(date.dayOfMonth))
-            .joinToString(separator)
+    // Fields are always written with ASCII digits, so that the parser reads back what the app wrote.
+    fun formatDate(date: LocalDate, separator: String): String = listOf(
+        String.format(Locale.ROOT, "%04d", date.year),
+        String.format(Locale.ROOT, "%02d", date.monthValue),
+        String.format(Locale.ROOT, "%02d", date.dayOfMonth)
+    ).joinToString(separator)
 
-    fun formatTime(time: LocalTime): String = "%d:%02d".format(time.hour, time.minute)
+    fun formatTime(time: LocalTime): String = String.format(Locale.ROOT, "%d:%02d", time.hour, time.minute)
 
-    private fun normalize(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKC).trim()
+    // NFKC turns full-width digits into ASCII; other scripts' digits, such as Arabic-Indic, need mapping by hand.
+    private fun normalize(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKC)
+        .map { if (Character.isDigit(it)) '0' + Character.digit(it, 10) else it }
+        .joinToString("")
+        .trim()
 }
