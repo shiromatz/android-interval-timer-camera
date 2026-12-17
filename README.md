@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 LongIntervalCamera is a personal Android app that turns an Android phone into a long-term interval still-image camera.
 
-It is distributed as a sideload APK rather than through Google Play. From a specified start date/time to an end date/time, it captures JPEG images with the rear camera at a configured interval and stores images and CSV logs by session.
+Install the APK directly on your phone. The app takes photos with the rear camera at the interval you choose and saves JPEGs and a CSV log for each session.
 
 ## Try It Quickly
 
@@ -22,7 +22,7 @@ adb install -r LongIntervalCamera-release.apk
 ## Features
 
 - JPEG capture with the rear camera only
-- Configurable start date/time, end date/time, and capture interval
+- Start immediately or at a scheduled time, then stop by duration, date and time, saved photo count, or manual control
 - Capture intervals in seconds, minutes, or hours
 - Session-specific save folders
 - CSV logging for capture success, failure, and skipped captures
@@ -46,7 +46,7 @@ Development and testing primarily target Pixel 6a.
 ## Usage
 
 1. Open the app and tap `Check framing with a test shot`. Test shots are not saved.
-2. Choose when to start, the interval, and the duration. The estimated number of photos and storage appear as you type.
+2. Choose when to start, the capture interval, and an `End condition`. Check the schedule and estimated storage as you type.
 3. Resolve any warnings in the device check.
 4. To change the save folder name, JPEG quality, minimum battery level, minimum free space, or theme, open the advanced settings.
 5. Tap `Start capture`.
@@ -58,6 +58,23 @@ Tap `Photos` to see photos, newest first. Tap a photo to open it. To share or de
 The app notifies you when a session finishes, stops because of an error, or is interrupted by a device restart.
 
 Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for auto exposure, autofocus, and auto white balance to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
+
+### Choosing when to stop
+
+| End condition | What to set |
+| --- | --- |
+| Duration | Enter whole seconds, minutes, hours, or days, or tap 1 hour, 1 day (default), 1 week, or 30 days. |
+| End date | Pick a date and time to the minute. |
+| Count | Enter the number of photos to save, or tap 100, 300, 600, or 1000. |
+| Manual | Check the estimated photos and storage per hour. Tap `End session` when you are done. |
+
+The first shot is due at the start. A shot scheduled exactly at the end of a timed session is included. For example, a 5-minute session at 10-second intervals has 31 scheduled shots.
+
+`Count` includes only photos successfully saved during this session. Existing files do not count, and deleting a photo does not reduce the total. At 10-second intervals, the 31st photo is due after 5 minutes at the earliest. A pause, skipped shot, or failure can delay the finish. The app continues on the original schedule until it reaches the target.
+
+Low storage stops capture. In `Count` and `Manual`, repeated capture or save failures can also pause the session.
+
+If the app is interrupted between saving a photo and updating the count, the folder can contain an extra photo. If this happens on the final shot, the app pauses and asks you to check the photos. Resume only if one is missing.
 
 ### Capturing every few seconds
 

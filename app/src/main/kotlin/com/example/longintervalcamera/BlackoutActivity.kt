@@ -128,7 +128,7 @@ class BlackoutActivity : android.app.Activity() {
                     session.nextCaptureTimeMillis.takeIf { session.status != SessionStatus.PAUSED },
                     showSeconds
                 ),
-                session.capturedCount,
+                SessionText.saved(this, session),
                 TimeUtils.formatDisplay(session.lastCaptureTimeMillis, showSeconds),
                 SessionText.result(this, session.lastResult)
             )

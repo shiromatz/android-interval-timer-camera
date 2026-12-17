@@ -1,6 +1,15 @@
 package com.example.longintervalcamera.util
 
 object SessionMath {
+    // The first shot takes place at the start. An ETA never limits the number of attempts.
+    fun lastSlot(first: Long, interval: Long, photos: Int): Long? {
+        if (first < 0 || interval <= 0 || photos <= 0 || photos - 1L > (Long.MAX_VALUE - first) / interval) return null
+        return first + (photos - 1L) * interval
+    }
+
+    fun estimatedBytes(photos: Long, bytesPerImage: Long): Long =
+        if (photos > 0 && bytesPerImage > Long.MAX_VALUE / photos) Long.MAX_VALUE else photos * bytesPerImage
+
     fun estimateCaptureCount(startMillis: Long, endMillis: Long, intervalMillis: Long): Long {
         if (intervalMillis <= 0L || endMillis < startMillis) return 0L
         return ((endMillis - startMillis) / intervalMillis) + 1L
