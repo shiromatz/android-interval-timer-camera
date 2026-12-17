@@ -1,10 +1,11 @@
 package com.example.longintervalcamera.util
 
-// Order matches the interval_units spinner in both languages.
+// Order matches the units in the interval editor.
 enum class CaptureInterval(val unitMillis: Long) {
-    HOURS(3_600_000L),
+    SECONDS(1_000L),
     MINUTES(60_000L),
-    SECONDS(1_000L);
+    HOURS(3_600_000L),
+    DAYS(86_400_000L);
 
     fun toMillis(value: Long?): Long? {
         if (value == null || value <= 0L || value > Long.MAX_VALUE / unitMillis) return null
@@ -17,10 +18,7 @@ enum class CaptureInterval(val unitMillis: Long) {
 
         fun isShort(millis: Long): Boolean = millis in 1L until MINUTES.unitMillis
 
-        fun fromMillis(millis: Long): CaptureInterval = when {
-            millis % HOURS.unitMillis == 0L -> HOURS
-            millis % MINUTES.unitMillis == 0L -> MINUTES
-            else -> SECONDS
-        }
+        fun fromMillis(millis: Long): CaptureInterval =
+            entries.lastOrNull { millis % it.unitMillis == 0L } ?: SECONDS
     }
 }

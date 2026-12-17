@@ -13,7 +13,9 @@ class CaptureIntervalTest {
             1_000L to CaptureInterval.SECONDS,
             30_000L to CaptureInterval.SECONDS,
             60_000L to CaptureInterval.MINUTES,
-            3_600_000L to CaptureInterval.HOURS
+            3_600_000L to CaptureInterval.HOURS,
+            86_400_000L to CaptureInterval.DAYS,
+            90_000_000L to CaptureInterval.HOURS
         )) {
             assertEquals(unit, CaptureInterval.fromMillis(millis))
             assertEquals(millis, unit.toMillis(millis / unit.unitMillis))

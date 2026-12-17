@@ -23,12 +23,12 @@ adb install -r LongIntervalCamera-release.apk
 
 - JPEG capture with the rear camera only
 - Start immediately or at a scheduled time, then stop by duration, date and time, saved photo count, or manual control
-- Capture intervals in seconds, minutes, or hours
+- Capture intervals in seconds, minutes, hours, or days
 - Session-specific save folders
 - CSV logging for capture success, failure, and skipped captures
 - Long-running capture via foreground service and notification
 - Pause, resume, and stop controls
-- Blackout mode
+- A black screen to keep the display dark during capture
 - Detection of unfinished sessions after device reboot
 - Test shot to check framing and file size
 - Thumbnail view of saved photos, with sharing and deleting
@@ -45,15 +45,16 @@ Development and testing primarily target Pixel 6a.
 
 ## Usage
 
-1. Open the app and tap `Check framing with a test shot`. Test shots are not saved.
-2. Choose when to start, the capture interval, and an `End condition`. Check the schedule and estimated storage as you type.
-3. Resolve any warnings in the device check.
-4. To change the save folder name, JPEG quality, minimum battery level, minimum free space, or theme, open the advanced settings.
-5. Tap `Start capture`.
-6. During capture, the main screen shows the time to the next photo, progress, missed captures, and the latest photo. The notification also shows the status and lets you pause or resume.
-7. Use blackout mode when you want to reduce screen output. Press and hold the screen to close it.
+1. Open the app and tap `Test shot` to check the framing and the size of one photo. Test shots are not saved.
+2. The sentence at the top describes the session; by default it reads "Shoot now / every 1 minute / for 30 minutes". Tap a value to change when to start, the capture interval, or when to end. Its editor opens below; tap `Done` to close it. Numbers can be typed directly, and dates and times can also be picked from a calendar and a clock.
+3. Under the sentence, the app shows the estimated photos, storage, and end time. If a setting is invalid, it shows `Check the settings` with the reason, and `Start capture` is unavailable.
+4. If a warning appears instead of `Device is ready`, resolve it.
+5. To change the folder name, JPEG quality, low battery and free space limits, or theme, open `Advanced settings` with the button at the top right.
+6. Tap `Start capture`.
+7. During capture, the screen shows the latest photo, the time to the next photo, the photos saved so far, the end time, and failed shots. The notification also shows the status and lets you pause or resume.
+8. Tap `Show black screen` to keep the display dark. With `Black screen during capture` on, it turns dark as soon as capture starts. Press and hold the screen to return.
 
-Tap `Photos` to see photos, newest first. Tap a photo to open it. To share or delete, tap `Select` or press and hold a photo. `Other sessions` opens earlier sessions.
+Tap `Photos` during capture, or `Previous session` before the next one, to see photos, newest first. Tap a photo to open it. To share or delete, tap `Select` or press and hold a photo. `Other sessions` opens earlier sessions.
 
 The app notifies you when a session finishes, stops because of an error, or is interrupted by a device restart.
 
@@ -63,16 +64,16 @@ Each time the app opens the camera, including for a test shot, it allows up to 5
 
 | End condition | What to set |
 | --- | --- |
-| Duration | Enter whole seconds, minutes, hours, or days, or tap 1 hour, 1 day (default), 1 week, or 30 days. |
-| End date | Pick a date and time to the minute. |
-| Count | Enter the number of photos to save, or tap 100, 300, 600, or 1000. |
-| Manual | Check the estimated photos and storage per hour. Tap `End session` when you are done. |
+| Duration | Enter whole seconds, minutes, hours, or days, or tap 30 min (default), 1 hour, 1 day, 1 week, 30 days, or 365 days. |
+| End date | Type a date and time to the minute, or pick them from a calendar and a clock. |
+| Photos | Enter the number of photos to save, or tap 100, 300, 600, or 1000. |
+| Manual | Check the estimated photos and storage per hour. Tap `End` on the capture screen when you are done. |
 
 The first shot is due at the start. A shot scheduled exactly at the end of a timed session is included. For example, a 5-minute session at 10-second intervals has 31 scheduled shots.
 
-`Count` includes only photos successfully saved during this session. Existing files do not count, and deleting a photo does not reduce the total. At 10-second intervals, the 31st photo is due after 5 minutes at the earliest. A pause, skipped shot, or failure can delay the finish. The app continues on the original schedule until it reaches the target.
+`Photos` includes only photos successfully saved during this session. Existing files do not count, and deleting a photo does not reduce the total. At 10-second intervals, the 31st photo is due after 5 minutes at the earliest. A pause, skipped shot, or failure can delay the finish. The app continues on the original schedule until it reaches the target.
 
-Low storage stops capture. In `Count` and `Manual`, repeated capture or save failures can also pause the session.
+Low storage stops capture. In `Photos` and `Manual`, repeated capture or save failures can also pause the session.
 
 If the app is interrupted between saving a photo and updating the count, the folder can contain an extra photo. If this happens on the final shot, the app pauses and asks you to check the photos. Resume only if one is missing.
 
@@ -205,6 +206,8 @@ git push origin v1.0.1
 ## License
 
 This project is released under the MIT License. See [LICENSE](LICENSE) for details.
+
+The app includes the typefaces [Zen Maru Gothic](https://github.com/googlefonts/zen-marugothic) and [Saira](https://github.com/Omnibus-Type/Saira), distributed under the SIL Open Font License 1.1. The license texts are in [app/src/main/assets/licenses](app/src/main/assets/licenses). Zen Maru Gothic is reduced to commonly used characters, and its line metrics are adjusted so that digits and kanji sit in the middle of the line. Use [scripts/subset-fonts.py](scripts/subset-fonts.py) to rebuild it.
 
 ## CI/CD for documentation and local development
 
