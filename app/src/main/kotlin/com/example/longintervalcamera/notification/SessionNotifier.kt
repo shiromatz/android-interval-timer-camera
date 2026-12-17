@@ -72,7 +72,7 @@ class SessionNotifier(private val context: Context) {
             )
         }
         val builder = Notification.Builder(context, ONGOING_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_camera)
+            .setSmallIcon(R.drawable.ic_stat_photos)
             .setContentTitle(
                 context.getString(R.string.notification_title, SessionText.status(context, config.status))
             )
@@ -108,7 +108,7 @@ class SessionNotifier(private val context: Context) {
         manager.notify(
             ALERT_ID,
             Notification.Builder(context, ALERT_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_camera)
+                .setSmallIcon(R.drawable.ic_stat_photos)
                 .setContentTitle(title)
                 .setContentText(text.substringBefore('\n'))
                 .setStyle(Notification.BigTextStyle().bigText(text))
