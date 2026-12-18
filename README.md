@@ -1,19 +1,28 @@
-# LongIntervalCamera
+<p align="center">
+  <img src="docs/icon.svg" width="84" height="84" alt="">
+</p>
 
-English | [日本語](README.ja.md)
+<h1 align="center">LongIntervalCamera</h1>
 
-LongIntervalCamera is a personal Android app that turns an Android phone into a long-term interval still-image camera.
+<p align="center">
+  English · <a href="README.ja.md">日本語</a> · <a href="https://github.com/shiromatz/android-interval-timer-camera/releases/latest">Download the APK</a>
+</p>
 
-Install the APK directly on your phone. The app takes photos with the rear camera at the interval you choose and saves JPEGs and a CSV log for each session.
+Watch a flower open over an hour or follow a garden through the seasons. LongIntervalCamera uses your Android phone’s rear camera to take photos at intervals from one second to several days. Each session saves individual JPEGs and a CSV log.
+
+| New session | During capture | Photos |
+| :---: | :---: | :---: |
+| ![Start now and take a photo every minute for 30 minutes, with 31 photos expected](docs/screenshots/en/setup.png) | ![Latest flower photo, countdown to the next shot and 15 of 30 photos saved](docs/screenshots/en/capture.png) | ![Grid of 15 flower photos, newest first](docs/screenshots/en/photos.png) |
+
+*LongIntervalCamera v1.4.1 on an Android 15 emulator. The [flower images](#license) and times are examples.*
 
 ## Try It Quickly
 
-1. Open [GitHub Releases](https://github.com/shiromatz/android-interval-timer-camera/releases/latest).
-2. Download the latest `LongIntervalCamera-release.apk` to your Android device.
-3. Open the downloaded APK and install it.
-4. If Android asks for permission to install an unknown app, allow installation for this APK.
+1. Open [GitHub Releases](https://github.com/shiromatz/android-interval-timer-camera/releases/latest) on your Android device and download `LongIntervalCamera-release.apk`.
+2. Open the APK. If Android prompts you, allow the app you used to open the file to install unknown apps.
+3. Install LongIntervalCamera and open it. The [default session](#usage) takes one photo per minute for 30 minutes.
 
-If you downloaded the APK to a PC and want to install it with ADB:
+If you downloaded the APK on a computer, you can install it over USB with ADB.
 
 ```powershell
 adb install -r LongIntervalCamera-release.apk
@@ -21,44 +30,38 @@ adb install -r LongIntervalCamera-release.apk
 
 ## Features
 
-- JPEG capture with the rear camera only
-- Start immediately or at a scheduled time, then stop by duration, date and time, saved photo count, or manual control
-- Capture intervals in seconds, minutes, hours, or days
-- Session-specific save folders
-- CSV logging for capture success, failure, and skipped captures
-- Long-running capture via foreground service and notification
-- Pause, resume, and stop controls
-- A black screen to keep the display dark during capture
-- Detection of unfinished sessions after device reboot
-- Test shot to check framing and file size
-- Thumbnail view of saved photos, with sharing and deleting
-- Capture log with a missed-captures filter and CSV sharing
-- Light and dark themes, following the device setting by default
-- Japanese UI when the device language is Japanese, and English otherwise
+- Start now or schedule a start. Stop after a duration, at a specific time, after saving a set number of photos, or manually.
+- Check framing and file size with a test shot. Set the folder name, JPEG quality, and battery and storage limits.
+- Follow progress from the ongoing notification. Pause, resume, or use the black screen to keep the display dim.
+- Review, share, and delete photos by session. Filter the log to see failed or skipped captures and share the CSV.
+- Choose a light or dark theme, or follow the device setting. The app uses Japanese on devices set to Japanese and English otherwise.
 
 ## Requirements
 
 - Android 8.0 or later
-- Device with a rear camera
-
-Development and testing primarily target Pixel 6a.
+- A rear camera
 
 ## Usage
 
-1. Open the app and tap `Test shot` to check the framing and the size of one photo. Test shots are not saved.
-2. The sentence at the top describes the session; by default it reads "Shoot now / every 1 minute / for 30 minutes". Tap a value to change when to start, the capture interval, or when to end. Its editor opens below; tap `Done` to close it. Numbers can be typed directly, and dates and times can also be picked from a calendar and a clock.
-3. Under the sentence, the app shows the estimated photos, storage, and end time. If a setting is invalid, it shows `Check the settings` with the reason, and `Start capture` is unavailable.
-4. If a warning appears instead of `Device is ready`, resolve it.
-5. To change the folder name, JPEG quality, low battery and free space limits, or theme, open `Advanced settings` with the button at the top right.
-6. Tap `Start capture`.
-7. During capture, the screen shows the latest photo, the time to the next photo, the photos saved so far, the end time, and failed shots. The notification also shows the status and lets you pause or resume.
-8. Tap `Show black screen` to keep the display dark. With `Black screen during capture` on, it turns dark as soon as capture starts. Press and hold the screen to return.
+1. Tap `Test shot` to check the framing. The app discards the photo but uses its size to estimate storage as long as the JPEG quality stays the same.
+2. Tap a highlighted value in the sentence at the top to change the start, interval, or [end condition](#choosing-when-to-stop). Enter a number (including full-width digits) or choose a preset, then tap `Done`. Dates and times also have calendar and clock pickers.
+3. Check the estimated photo count, storage, and end time. Resolve any device warnings. If you see `Check the settings`, correct the indicated value to enable `Start capture`.
+4. To change the folder name, JPEG quality, battery and free space limits, or theme, tap the sliders at the top right to open `Advanced settings`.
+5. Tap `Start capture`, review the schedule, and tap `Start`. With the defaults, the first photo is due immediately and the 31st at 30 minutes.
 
-Tap `Photos` during capture, or `Previous session` before the next one, to see photos, newest first. Tap a photo to open it. To share or delete, tap `Select` or press and hold a photo. `Other sessions` opens earlier sessions.
+| Capture interval | When to end | Advanced settings |
+| :---: | :---: | :---: |
+| ![Setting a 10-second interval with the number field, stepper or presets](docs/screenshots/en/interval.png) | ![Photos selected with a target of 300 saved photos and an estimate of 600 MB](docs/screenshots/en/end-condition.png) | ![Folder name, JPEG quality, low battery and free space limits, and theme](docs/screenshots/en/settings.png) |
 
-The app notifies you when a session finishes, stops because of an error, or is interrupted by a device restart.
+### During and after capture
 
-Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for auto exposure, autofocus, and auto white balance to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
+`Black screen during capture` is on by default. Press and hold the dark screen for 1.5 seconds and confirm to see progress. Capture continues. Tap `Show black screen` to dim the display again.
+
+The capture screen shows the latest photo, the countdown to the next shot, the number saved, and any failures. You can pause or resume from this screen or the notification. To finish early, tap `End` and confirm with `Stop`.
+
+Tap `Photos` during capture or `Previous session` on the setup screen. Tap a thumbnail to open it, or use `Select` or a long press to share or delete photos. Open `Other sessions` to review earlier sessions.
+
+The app sends a notification when a session finishes, stops with an error, or is interrupted by a device restart. After a restart, open the app and tap `Resume` to continue an unfinished session.
 
 ### Choosing when to stop
 
@@ -66,8 +69,8 @@ Each time the app opens the camera, including for a test shot, it allows up to 5
 | --- | --- |
 | Duration | Enter whole seconds, minutes, hours, or days, or tap 30 min (default), 1 hour, 1 day, 1 week, 30 days, or 365 days. |
 | End date | Type a date and time to the minute, or pick them from a calendar and a clock. |
-| Photos | Enter the number of photos to save, or tap 100, 300, 600, or 1000. |
-| Manual | Check the estimated photos and storage per hour. Tap `End` on the capture screen when you are done. |
+| Photos | Enter the number of photos to save, or tap 100, 300, 600, or 1,000. |
+| Manual | Check the capture rate and keep an eye on free space. Tap `End` on the capture screen when you are done. |
 
 The first shot is due at the start. A shot scheduled exactly at the end of a timed session is included. For example, a 5-minute session at 10-second intervals has 31 scheduled shots.
 
@@ -79,7 +82,7 @@ If the app is interrupted between saving a photo and updating the count, the fol
 
 ### Capturing every few seconds
 
-Select `sec` and enter 1–59. Start and end times still use whole minutes. The camera stays open between shots, so the app waits only when it opens or reopens the camera.
+Select `Seconds` and enter 1–59. Start and end times still use whole minutes. The camera stays open between shots, so the [warm-up](#camera-warm-up) only runs when the camera opens or reopens.
 
 If the next shot is due while the app is still preparing the camera, capturing, or saving a photo, the app skips that shot and keeps the original schedule. Shots skipped this way do not appear in the missed capture count or as separate CSV entries.
 
@@ -87,29 +90,23 @@ At a **1-second interval**, the confirmation screen warns that the device may he
 
 Use blackout mode to keep the screen on at low brightness. Timing may vary when the screen is off. Short intervals keep the camera active, which can increase heat and battery use. At 10-second intervals, one hour includes up to 361 photos, or about 722 MB at 2 MB per JPEG. Actual file sizes vary.
 
+### Camera warm-up
+
+Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for auto exposure, autofocus, and auto white balance to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
+
 ## Storage
 
-Captured images are stored under shared Pictures.
+Each session saves JPEGs in shared storage. You can browse them with a file manager.
 
 ```text
-Pictures/LongIntervalCamera/{session_id}/
+Pictures/LongIntervalCamera/{session_id}/yyyyMMdd_HHmmss_SSS.jpg
 ```
 
-Each session folder contains JPEG images. The files are also visible from file manager apps such as Google Files. CSV logs are available from `Show log` inside the app, and `Share CSV` sends them to other apps.
+The default folder name is based on the start time, for example `session_20260505_120000`. To choose a name, open `Advanced settings` before you start.
 
-Image filename:
+Tap `Log` on the capture screen or in the photo grid to review the session. The app saves `capture_log.csv` with the photos or in app storage. `Share CSV` exports the entire log as `{session_id}_capture_log.csv`, even when `Missed only` is selected.
 
-```text
-yyyyMMdd_HHmmss_SSS.jpg
-```
-
-Log filename:
-
-```text
-capture_log.csv
-```
-
-For each capture, `actual_time` records the time just before the app requests a photo. Shutter and save times can differ.
+To check timing, compare `scheduled_time` with `actual_time`. For a successful shot, `actual_time` is recorded just before the app requests the photo. The shutter may open and the file may be saved later.
 
 ## Notes
 
@@ -122,33 +119,33 @@ For each capture, `actual_time` records the time just before the app requests a 
 
 ### Build
 
-The development environment uses Kotlin, Android Gradle Plugin, and CameraX.
+The app uses Kotlin, Android Views, and CameraX. See the [technical specification (Japanese)](docs/LongIntervalCamera_spec.md) for scheduling, storage, and error handling.
 
-Run the following in an environment with Android SDK available to build a debug APK.
+Build the debug APK with JDK 17 and Android SDK Platform 36 installed.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
 ```
 
-To verify with tests and lint:
+To include unit tests and lint, run the following command.
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --no-daemon
 ```
 
-Generated debug APK:
+The debug build writes the APK here.
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The release APK for public distribution requires release signing environment variables.
+For a signed local release, set `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD` before running the build.
 
 ```powershell
 .\gradlew.bat :app:assembleRelease
 ```
 
-Generated release APK:
+The release build writes the APK here.
 
 ```text
 app/build/outputs/apk/release/app-release.apk
@@ -164,7 +161,7 @@ Enable USB debugging, connect an Android device, and install with ADB.
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-To confirm that the device is detected:
+Use this command to list connected devices.
 
 ```powershell
 adb devices -l
@@ -172,7 +169,7 @@ adb devices -l
 
 ### Release
 
-Signed APKs for GitHub Releases are generated automatically when a `v*` tag is pushed.
+[GitHub Actions](.github/workflows/android-apk.yml) builds and publishes a signed APK when a `v*` tag is pushed.
 
 Register the following GitHub repository secrets first.
 
@@ -183,7 +180,7 @@ RELEASE_KEY_ALIAS
 RELEASE_KEY_PASSWORD
 ```
 
-`RELEASE_KEYSTORE_BASE64` is the Base64-encoded release keystore. You can create it in PowerShell as follows.
+`RELEASE_KEYSTORE_BASE64` is the Base64-encoded release keystore. The following PowerShell commands generate a new key. For updates to an existing app, keep using the original signing key.
 
 ```powershell
 New-Item -ItemType Directory -Force .release
@@ -196,30 +193,29 @@ keytool -genkeypair -v -keystore .release\longintervalcamera-release.jks -alias 
 [Convert]::ToBase64String([IO.File]::ReadAllBytes(".release\longintervalcamera-release.jks"))
 ```
 
-When the tag is pushed, GitHub Release assets will include `LongIntervalCamera-release.apk` and `LongIntervalCamera-release.apk.sha256`.
+When the tag is pushed, GitHub Release assets will include `LongIntervalCamera-release.apk` and `LongIntervalCamera-release.apk.sha256`. Replace the example tag with an unused version for the release.
 
 ```powershell
 git tag v1.0.1
 git push origin v1.0.1
 ```
 
+## CI/CD for documentation and local development
+
+On pushes to `main` and pull requests, [the path filter](scripts/ci-impact.mjs) skips the Android build only when all changes fall into these groups.
+
+- `.md` or `.txt` files under `docs/` or `notes/`, and `AGENTS.md`, `PLANS.md`, or `README.md` at the repository root
+- `settings.json`, `extensions.json`, `launch.json`, or `tasks.json` under `.vscode/`
+- Files under `.devcontainer/`, `local-dev/`, or `scripts/local-dev/`
+
+Keep the local development directories for manual use. Runtime code, build scripts, and CI must not import them.
+
+Changes to `README.ja.md`, screenshots, or any other file outside these groups trigger the normal build. The build also runs if Git cannot compare revisions, on manual runs, and for release tags. Run the path filter tests with `node --test scripts/ci-impact.node-test.mjs`.
+
 ## License
 
 This project is released under the MIT License. See [LICENSE](LICENSE) for details.
 
+The flower photos in the screenshots are frames extracted from Ajith Samuel’s [*Opening up to the world... a macro time lapse.*](https://commons.wikimedia.org/wiki/File:Time-lapse_of_a_flower_blooming.webm) on Wikimedia Commons, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The app crops the frames to fit its preview and thumbnails.
+
 The app includes the typefaces [Zen Maru Gothic](https://github.com/googlefonts/zen-marugothic) and [Saira](https://github.com/Omnibus-Type/Saira), distributed under the SIL Open Font License 1.1. The license texts are in [app/src/main/assets/licenses](app/src/main/assets/licenses). Zen Maru Gothic is reduced to commonly used characters, and its line metrics are adjusted so that digits and kanji sit in the middle of the line. Use [scripts/subset-fonts.py](scripts/subset-fonts.py) to rebuild it.
-
-## CI/CD for documentation and local development
-
-Builds and publication are skipped only when every changed path is prose in
-`docs/` or `notes/` (`.md` or `.txt`), root `AGENTS.md`, `PLANS.md`, or
-`README.md`, selected `.vscode` settings (`settings.json`, `extensions.json`,
-`launch.json`, `tasks.json`), or files in `.devcontainer/`, `local-dev/`, or
-`scripts/local-dev/`. The local-dev directories are reserved for manual local
-development tooling; runtime code, builds, and CI must not import them.
-
-Runtime code, public assets, data, dependency manifests/locks, interpreter
-version files, general scripts, CI configuration, and deployment configuration
-retain normal validation. Mixed changes, unavailable comparison history,
-manual Actions runs, and release tags retain normal builds. The path-policy tests run with
-`node --test scripts/ci-impact.node-test.mjs`.

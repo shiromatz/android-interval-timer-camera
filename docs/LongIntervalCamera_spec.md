@@ -1,18 +1,10 @@
-# Android長期インターバル撮影アプリ 仕様書
+# LongIntervalCamera 仕様書
+
+対象は [v1.4.1](https://github.com/shiromatz/android-interval-timer-camera/releases/tag/v1.4.1) です。操作手順と画面例は [日本語版README](../README.ja.md#使い方) と [English README](../README.md#usage) に掲載しています。
 
 ## 1. 目的
 
-Androidスマートフォンを、長期無人観測用のインターバル撮影カメラとして使う。
-
-通常のタイムラプス動画作成アプリではなく、以下を重視する。
-
-- 1か月などの長期期間にわたり、指定間隔で静止画を撮影する
-- 撮影はアウトカメラのみ
-- 画面表示を最小化し、消費電力を抑える
-- 撮影成功・失敗をログに残す
-- APKを手元の端末に直接インストールして使用する
-- Google Play公開、ストア審査、広告、課金、クラウド同期は対象外
-- JPEG群からの動画生成は本アプリの対象外とし、PC等の外部ツールで後処理する
+Androidスマートフォンを定点観測に使い、花の開花のような短時間の変化から数か月にわたる変化まで、背面カメラで記録する。撮影結果はJPEG画像とCSVログとして端末に保存する。
 
 ---
 
@@ -20,49 +12,30 @@ Androidスマートフォンを、長期無人観測用のインターバル撮�
 
 ### 2.1 開発環境
 
-- Android Studio 最新安定版
-- Kotlin
-- Gradle Kotlin DSL
-- minSdk: 26 以上
-- targetSdk: 最新安定版でよい
-- Jetpack Compose または通常の XML UI のどちらでも可
-- カメラ実装は CameraX を使用する
+- Kotlin、Gradle Kotlin DSL、JVM 17
+- `compileSdk` と `targetSdk` は36、`minSdk` は26
+- UIはAndroidのViewをKotlinで組み立てる
+- 撮影にはCameraX 1.6.0を使う
+
+ビルド設定は [app/build.gradle.kts](../app/build.gradle.kts)、依存ライブラリのバージョンは [libs.versions.toml](../gradle/libs.versions.toml) を参照。
 
 ### 2.2 実行環境
 
-- ユーザー所有のAndroidスマートフォン1台
-- アウトカメラ搭載端末
-- 充電しながらの長期運用を想定
-- APK直接インストール
-- Google Play公開なし
+Android 8.0以上で背面カメラを備えた端末に、[GitHub Releases](https://github.com/shiromatz/android-interval-timer-camera/releases/latest) の署名済みAPKを直接インストールする。長時間の撮影では充電しながらの使用を推奨する。
 
 ---
 
 ## 3. 基本要件
 
-### 3.1 必須機能
-
-アプリは以下を満たすこと。
-
-1. アウトカメラのみを使用する
-2. 指定した開始日時から撮影を開始できる
-3. 期間・終了日時・保存枚数・手動のいずれかを終了条件として撮影できる
-4. 撮影間隔を指定できる
-5. 例として「1か月間、1時間間隔」の設定が可能であること
-6. 静止画をJPEGとして保存する
-7. 撮影中は画面表示を最小化する
-8. 撮影中は常駐通知を表示する
-9. 撮影成功・失敗をログに残す
-10. 撮影セッションの状態を永続化し、アプリ再起動後に状態を確認できる
-11. 端末再起動後、自動再開は必須ではないが、未完了セッションを検出できること
-12. JPEGファイル名は撮影日時順に辞書順ソートできる形式にする
-13. 各セッションごとに保存フォルダを分ける
+- 開始は即時または指定日時、間隔は最短1秒。終了条件は期間・日時・枚数・手動の4種類。30日間、1時間おきの撮影にも対応する。
+- 撮影前に試し撮りで構図と画像サイズを確認できる。設定に合わせて枚数、必要容量、終了時刻の目安を表示する。
+- 撮影中は常駐通知から一時停止・再開できる。黒画面で輝度を抑えられる。
+- セッションごとにJPEG画像とCSVログを保存する。画像の閲覧・共有・削除、ログの絞り込み・共有に対応する。
+- セッションの設定と進捗を端末に保存し、端末再起動後は未完了の撮影を検出する。
 
 ---
 
-## 4. 非対象
-
-以下は初期版では実装しない。
+## 4. 対象外
 
 - Google Play公開対応
 - 広告
@@ -81,47 +54,34 @@ Androidスマートフォンを、長期無人観測用のインターバル撮�
 
 ---
 
-## 5. Android制約に基づく設計方針
+## 5. Androidの制約と設計
 
-### 5.1 Foreground Service を使用する
+### 5.1 フォアグラウンドサービス
 
-長期撮影中は、アプリが明示的に起動した foreground service を維持する。
+ユーザーが開始した撮影をカメラ用のフォアグラウンドサービスで実行し、待機中や撮影中の状態を通知に表示する。
 
-完全に不可視のバックグラウンド撮影ではなく、ユーザーが明示的に開始した撮影セッションとして扱う。
+### 5.2 Dozeへの対応
 
-### 5.2 Doze 対応
+省電力機能により、画面消灯中などは撮影が遅れる場合がある。
 
-画面オフ・未操作・未充電などの条件では Android の Doze により通常のアラームやジョブは遅延される。
+- 1分以上の間隔では、次の撮影予定が未来なら `AlarmManager` で1回ずつ予約する。正確な時刻のアラームは使用しない。
+- 1分未満では、フォアグラウンドサービス内で次の撮影まで待つ。完全消灯中の間隔精度は保証しない。
 
-- 1分以上の間隔では、長期継続を優先し、従来どおり `AlarmManager` で次回撮影を1回ずつ予約する。
-- 1分未満の間隔では、連続撮影中の待ち時間をフォアグラウンドサービス内で管理する。完全消灯時の間隔精度は保証しない。
+### 5.3 端末再起動時の扱い
 
-### 5.3 再起動時の扱い
+[BootReceiver](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/BootReceiver.kt) は起動完了時に未完了のセッションを一時停止にし、中断を通知する。端末の再起動だけでカメラを起動することはない。
 
-Androidのアラームは端末が再起動されるとクリアされる。
-
-そのため、初期版では以下を実装する。
-
-- セッション状態は永続化する
-- 端末再起動後にアプリを開くと、未完了セッションを検出する
-- 必要であれば「再開」ボタンで再予約する
-- 自動再開は任意機能とする
+`再開` を押すと、元の撮影予定に沿って現在時刻より後の最初の回から再開する。すでに目標枚数に達した場合や期限内の予定が残っていない場合は完了する。最終画像の保存が未確認の場合は、画像を確認してから再開を判断する。
 
 ---
 
-## 6. アプリ名
+## 6. アプリ名と識別子
 
-仮称:
-
-```text
-LongIntervalCamera
-```
-
-パッケージ名:
-
-```text
-com.example.longintervalcamera
-```
+| 項目 | 値 |
+| --- | --- |
+| アプリ名 | LongIntervalCamera |
+| 公開APKの `applicationId` | `com.shiromatz.longintervalcamera` |
+| ソースコードの `namespace` | `com.example.longintervalcamera` |
 
 ---
 
@@ -133,9 +93,9 @@ com.example.longintervalcamera
 
 #### 準備画面（未設定・完了・停止・エラー停止）
 
-上部の黄色い領域に、設定を1つの文として表示する（例:「今すぐ / 1分 ごとに / 30分 のあいだ撮る」、英語では "Shoot now / every 1 minute / for 30 minutes"）。値を押すと、下の領域がその値の入力欄に替わり、`決定` で戻る。
+上部の設定領域に、設定を1つの文として表示する。初期設定は「今すぐ、1分ごとに、30分のあいだ撮る」。値を押すと、下の領域がその値の入力欄に替わり、`決定` で戻る。
 
-- 開始: `今すぐ` または `日時を指定`（分単位）。日時を指定すると「【12/18 6:00】から」と表示する。
+- 開始は `今すぐ` または `日時を指定`（分単位）。
 - 撮影間隔
   - 秒・分・時間・日から選択する。初期値は1分。
   - 10秒・1分・30分・1時間・1日のボタンを置く。
@@ -146,22 +106,24 @@ com.example.longintervalcamera
   - 枚数は保存目標を正の整数で指定する。増減ボタンは10枚単位とし、100・300・600・1000枚のボタンを置く。
   - 手動では自動終了しない旨と空き容量への注意を表示する。次の新規セッションでは手動を引き継がず、期間の30分に戻す。
 - 数値は直接入力でき、全角数字も受け付ける。年は現在と異なる場合だけ表示する。
-- 文の下に、枚数と必要容量の目安、終わる時刻（枚数指定では最短の時刻）を表示する。手動では1時間または1日あたりの枚数を表示する。必要容量が空き容量を超える場合は警告する。
+- 文の下に、枚数と必要容量の目安、終わる時刻（枚数指定では最短の時刻）を表示する。手動では撮影のペースを表示する（第20節）。必要容量が空き容量を超える場合は警告する。
 - 入力に誤りがある間は `設定を確認` と理由を表示し、`撮影開始` を押せなくする。
 - 入力欄を開いていないときは、下の領域に次を並べる。
   - 試し撮り
-  - 撮影中は画面を暗くする（オン・オフ）
-  - 端末の確認: 問題がなければ充電状態と空き容量、問題があれば充電、空き容量、バッテリー最適化などの警告
-  - 前回の撮影: 状態と枚数。エラーで停止した場合は理由と対処。押すと画像一覧を開く
+  - 撮影中は画面を暗くする（初期値はオン）
+  - 端末の確認欄には充電状態と空き容量を表示する。問題があれば充電、空き容量、バッテリー最適化などの警告を表示する。
+  - `前回の撮影` には状態と枚数を表示する。エラーで停止した場合は理由と対処も表示する。押すと画像一覧を開く。
 - 右上のボタンから詳細設定画面を開く。
   - 保存先フォルダ名（空欄なら開始日時）
-  - JPEG品質（初期値: 90）
-  - 電池が少ないとき: この残量を下回る間は撮影を見送る（初期値: 10%）
-  - 空き容量が少ないとき: この容量を下回ったら撮影を停止する（初期値: 1GB）
-  - テーマ（端末に合わせる・ライト・ダーク。初期値: 端末に合わせる）
+  - JPEG品質（1〜100、初期値は90）
+  - `電池が少ないとき` で設定した残量を下回る間は撮影を見送る（初期値は10%）
+  - `空き容量が少ないとき` で設定した容量を下回ったら撮影を停止する（初期値は1 GB）
+  - テーマ（端末に合わせる・ライト・ダーク。初期値は端末に合わせる）
   - 省電力設定を開く
 
-解像度は端末標準で固定する。画面の回転やテーマの変更で入力内容を失わない。
+解像度はCameraXの選択に従う。画面の回転やテーマの変更で入力内容を失わない。
+
+v1.4.1ではステータスバーの背景をスクロール領域の外に置く。キーボードを開いて設定欄をスクロールしても、端末の時計や通知アイコンに入力内容が重ならない。
 
 #### 撮影中画面（待機中・撮影中・一時停止中）
 
@@ -189,7 +151,7 @@ com.example.longintervalcamera
 ### 7.4 ログ画面
 
 - 新しい順に表示し、失敗・見送りだけに絞り込める
-- CSVを他のアプリへ共有できる
+- `CSVを共有` は絞り込みにかかわらず、セッション全体のログを共有する
 
 ### 7.5 表示言語と見た目
 
@@ -205,18 +167,14 @@ com.example.longintervalcamera
 
 ### 8.1 BlackoutActivity
 
-撮影中の画面表示を最小化するため、黒画面専用 Activity を用意する。
-
-要件:
+黒画面専用のActivityを使い、撮影を続けたまま画面の明るさを抑える。
 
 - 背景は完全な黒
 - 画面上には最小限の状態表示のみ
   - 現在の状態だけを暗く小さく表示する。焼き付き防止のため位置を1分ごとにずらす
   - タップまたは戻る操作で、状態の詳細と閉じ方を8秒間表示する
 - 画面輝度を最低にする
-- 誤操作防止のため、終了操作は1.5秒の長押しと確認の二段階にする。戻る操作では閉じない
-
-注意:
+- 黒画面を閉じるには1.5秒長押ししてから確認する。撮影は継続する。戻る操作では閉じない
 
 - 黒画面表示中は画面の点灯を維持する。秒単位の撮影では黒画面表示を推奨する。
 - 端末の省電力設定によっては停止する可能性があるため、初回起動時にバッテリー最適化除外を案内する
@@ -227,26 +185,22 @@ com.example.longintervalcamera
 
 ### 9.1 カメラ
 
-- CameraX を使用する
-- `CameraSelector.DEFAULT_BACK_CAMERA` を使う
-- インカメラは使わない
-- プレビュー表示は必須ではない
-- 1分以上の間隔では1枚ごとにカメラを接続し、撮影後に解放する。
-- 秒単位ではCameraXの接続を再利用し、一時停止・停止・完了・エラー時に解放する。
+[CameraCaptureManager](../app/src/main/kotlin/com/example/longintervalcamera/camera/CameraCaptureManager.kt) はCameraXの `CameraSelector.DEFAULT_BACK_CAMERA` と `ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY` を使う。JPEG品質の初期値は90。
+
+- 試し撮りを含め、カメラを接続するたびに [SettleTracker](../app/src/main/kotlin/com/example/longintervalcamera/camera/SettleTracker.kt) が自動露出・オートフォーカス・オートホワイトバランスを確認する。端末が報告する項目に調整中のものがない状態が5フレーム続けば撮影に進む。状態を取得できない項目も許容する。
+- 初期化後の待ち時間は最大5秒。安定を確認できずに期限を迎えても撮影を試みる。
+- 1分以上の間隔では1枚ごとに接続し、撮影後に解放する。1分未満では接続を再利用し、接続が続く限り安定待ちを繰り返さない。一時停止・終了時や電池不足による見送り時には解放する。
 
 ### 9.2 撮影処理
 
-1回の撮影処理は以下の順序で行う。
-
-1. セッション状態を確認する
-2. 期間・終了日時では撮影予定時刻が期限を過ぎていないこと、枚数指定では保存枚数が目標未満であることを確認する
-3. バッテリー残量を確認する
-4. 空き容量を確認する
-5. JPEGファイル名を生成する
-6. 未接続ならアウトカメラを初期化する
-7. `ImageCapture.takePicture()` で撮影し、保存結果を待つ
-8. 成功または失敗をログに記録する
-9. 保存に成功した場合だけ枚数を増やす。目標に達したら完了し、それ以外は次回予定を計算して、終了条件に応じて完了、待機またはアラーム予約を行う。
+1. セッションが有効で、目標枚数に達していないことを確認する。
+2. 期間・日時指定では、予定時刻が期限を過ぎた場合、または現在時刻が期限を撮影間隔より長く過ぎた場合に完了する。
+3. 電池残量と空き容量を確認する。下限を下回った場合は第17節の処理を行う。
+4. 未接続の場合は背面カメラを初期化し、自動調整が安定するまで待つ。
+5. 撮影を依頼する直前の時刻を取得し、JPEGファイル名を生成する。
+6. `ImageCapture.takePicture()` で撮影し、保存結果を待つ。初期化を含む撮影処理が120秒で終わらない場合は撮影失敗とする。
+7. 結果をログに記録し、保存に成功した場合だけ保存枚数を増やす。
+8. 目標に到達したら完了する。続ける場合は元の撮影予定に沿って次回時刻を計算する。
 
 ---
 
@@ -254,9 +208,7 @@ com.example.longintervalcamera
 
 ### 10.1 保存先
 
-共有Pictures配下に保存する。
-
-例:
+共有ストレージのPictures配下に保存する。
 
 ```text
 Pictures/LongIntervalCamera/{session_id}/
@@ -272,8 +224,6 @@ Android 10以降のscoped storageに対応するため、共有PicturesへのJPE
 yyyyMMdd_HHmmss_SSS.jpg
 ```
 
-例:
-
 ```text
 20260505_140000_123.jpg
 ```
@@ -282,17 +232,9 @@ yyyyMMdd_HHmmss_SSS.jpg
 
 ### 10.3 セッションID
 
-セッションIDは開始日時ベースで生成する。
+詳細設定の保存先フォルダ名をセッションIDに使う。前後の空白を取り除き、パス区切りなどに使われる文字を `_` に置き換える。空欄なら開始日時から `session_yyyyMMdd_HHmmss` 形式で生成する。
 
-```text
-session_yyyyMMdd_HHmmss
-```
-
-例:
-
-```text
-session_20260505_120000
-```
+たとえば2026年5月5日12時に開始すると、既定のフォルダ名は `session_20260505_120000` となる。
 
 ---
 
@@ -302,13 +244,11 @@ session_20260505_120000
 
 多数のJPEGファイルからタイムラプス動画を作成する処理は、PCや他のアプリで後処理する。
 
-推奨する前提:
-
 - JPEGファイルはセッション単位で1フォルダに保存する
 - JPEGファイル名は `yyyyMMdd_HHmmss_SSS.jpg` 形式にする
 - `capture_log.csv` に `scheduled_time`, `actual_time`, `file_path` を記録する
 
-PCで動画化する場合の例:
+PCではJPEGが入ったフォルダで、たとえば次のように動画化できる。
 
 ```bash
 printf "file '%s'\n" *.jpg > files.txt
@@ -321,25 +261,15 @@ ffmpeg -f concat -safe 0 -i files.txt -r 24 -c:v libx264 -pix_fmt yuv420p timela
 
 ### 12.1 ログ形式
 
-CSVまたはJSON Linesで保存する。初期版はCSVでよい。
+セッションごとに `capture_log.csv` に記録を追記する。撮影中の画面または画像一覧の `ログ` から確認できる。
 
-ファイル名:
-
-```text
-capture_log.csv
-```
-
-保存先:
-
-```text
-アプリ管理領域の capture_log.csv
-```
-
-ログはアプリのログ表示から確認できる。JPEG画像の保存先は共有Pictures配下とする。
+- Android 10以降では、MediaStoreを通じてJPEGと同じフォルダへの保存を試みる。書き込めない場合はアプリ専用のDocuments領域に保存する。外部の専用領域が利用できなければ内部領域を使う。
+- Android 9以前では、セッションフォルダ内のファイルに直接追記する。
+- 共有領域とアプリ専用領域にログが分かれた場合は、両方を合わせて読み出す。`CSVを共有` では全件を `{session_id}_capture_log.csv` として渡す。
 
 ### 12.2 ログ項目
 
-CSV列:
+[CaptureLogger](../app/src/main/kotlin/com/example/longintervalcamera/logging/CaptureLogger.kt) が次の順序で9列を書き出す。
 
 ```text
 session_id
@@ -353,20 +283,20 @@ error_type
 error_message
 ```
 
-撮影行の `scheduled_time` は予定時刻、`actual_time` はカメラに撮影を依頼する前に取得した時刻を示す。シャッター時刻と保存完了時刻はCSVに含めない。
+`scheduled_time` は撮影予定時刻。撮影に成功した行の `actual_time` は、カメラの準備後、撮影を依頼する直前に取得した時刻で、JPEGファイル名にも使う。どちらもUTCオフセット付きの日時で記録する。シャッター時刻や保存完了時刻は記録しない。
 
 ### 12.3 result
 
-```text
-SUCCESS
-SKIPPED_LOW_BATTERY
-SKIPPED_LOW_STORAGE
-FAILED_CAMERA_INIT
-FAILED_CAPTURE
-FAILED_SAVE
-SESSION_COMPLETED
-SESSION_STOPPED_BY_USER
-```
+| 種類 | CSVの値 |
+| --- | --- |
+| 保存成功 | `SUCCESS` |
+| 電池残量・空き容量の不足 | `SKIPPED_LOW_BATTERY`、`SKIPPED_LOW_STORAGE` |
+| カメラ初期化・撮影・保存の失敗 | `FAILED_CAMERA_INIT`、`FAILED_CAPTURE`、`FAILED_SAVE` |
+| セッションの完了・手動停止・一時停止 | `SESSION_COMPLETED`、`SESSION_STOPPED_BY_USER`、`SESSION_PAUSED` |
+
+`失敗・見送りのみ` の対象は電池残量・空き容量の不足と3種類の失敗。カメラの準備・撮影・保存中に過ぎた予定は個別に処理しないため、CSVの行も「失敗・見送り」の件数も増えない。
+
+端末再起動による中断理由はセッション状態に保存する。`BootReceiver` はCSVに行を追加しない。
 
 ---
 
@@ -374,33 +304,13 @@ SESSION_STOPPED_BY_USER
 
 ### 13.1 保存方式
 
-`SharedPreferences` に終了条件の種類を名前で保存する。期間・終了日時では絶対時刻、枚数では目標枚数、手動ではどちらも保存しない。旧版で種類が記録されていない場合は、保存済みの終了日時をそのまま期限にする。
+[SessionRepository](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionRepository.kt) は `SharedPreferences` に終了条件の種類を名前で保存する。期間・終了日時では絶対時刻、枚数では目標枚数、手動ではどちらも保存しない。旧版で種類が記録されていない場合は、保存済みの終了日時をそのまま期限にする。
 
-複雑な履歴管理が必要になったら Room に移行する。
+### 13.2 セッション設定と進捗
 
-### 13.2 SessionConfig
+[SessionConfig](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionConfig.kt) に開始日時、撮影間隔、終了条件、保存先、JPEG品質、電池残量と空き容量の下限、黒画面の設定を保持する。進捗には次回予定、保存枚数、失敗・見送り件数、最終結果、連続失敗の回数や起点、最終画像の処理中を示す `pendingFinalShot` などを含む。
 
-Kotlin data class の例:
-
-```kotlin
-data class SessionConfig(
-    val sessionId: String,
-    val startTimeMillis: Long,
-    val endCondition: EndCondition,
-    val intervalMillis: Long,
-    val saveDirectory: String,
-    val jpegQuality: Int,
-    val minBatteryPercent: Int,
-    val minFreeSpaceBytes: Long,
-    val blackoutModeEnabled: Boolean,
-    val status: SessionStatus,
-    val nextCaptureTimeMillis: Long?,
-    val capturedCount: Int,
-    val missedCount: Int,
-    val lastCaptureTimeMillis: Long?,
-    val lastResult: String?
-)
-```
+[EndCondition](../app/src/main/kotlin/com/example/longintervalcamera/data/EndCondition.kt) は期間と日時を `Timed`、枚数を `Count`、手動を `Manual` で表す。`Timed` は期間から計算した期限か、直接指定した日時かを区別する。
 
 ### 13.3 SessionStatus
 
@@ -431,33 +341,21 @@ enum class SessionStatus {
 
 ### 14.2 次回撮影時刻
 
-次回撮影時刻は、原則として前回予定時刻に interval を足す。
+次回撮影時刻は、原則として前回の予定時刻に撮影間隔を足して求める。
 
 ```text
 nextScheduledTime = previousScheduledTime + intervalMillis
 ```
 
-ただし、端末スリープやDozeにより実際の撮影時刻が遅れた場合でも、予定時刻ベースで計算する。
-
-例:
-
-- 予定: 13:00
-- 実撮影: 13:07
-- 間隔: 1時間
-- 次回予定: 14:00
-
-これにより、遅延が累積しない。
+撮影が遅れても元の予定を基準にする。たとえば1時間間隔の撮影で13時の回を13時7分に撮った場合、次の予定は14時となる。
 
 ### 14.3 遅延が大きい場合
 
-現在時刻が次回予定時刻を大きく過ぎている場合、過去分を連続撮影で取り戻さない。
+処理中に過ぎた分をまとめて撮り直すことはしない。[SessionMath](../app/src/main/kotlin/com/example/longintervalcamera/util/SessionMath.kt) が、処理完了時点より後の最初の予定を求める。
 
-例:
-
-- 予定: 13:00, 14:00, 15:00
-- 端末停止後、復帰: 16:30
-
-この場合、次回は 17:00 に設定する。秒単位でも同様に、10秒間隔で最初の撮影と保存に12秒かかった場合は、10秒後の回を飛ばして20秒後を次の予定とする。
+- 1時間間隔で毎正時に撮るセッションを16時30分に再開すると、次の予定は17時となる。
+- 10秒間隔で初回の撮影と保存に12秒かかれば、10秒後の回は飛ばし、次は20秒後となる。
+- 1分未満の間隔で、待機から復帰した時点ですでに1間隔以上遅れているときも、その回を飛ばす。
 
 ---
 
@@ -465,7 +363,7 @@ nextScheduledTime = previousScheduledTime + intervalMillis
 
 ### 15.1 必須権限
 
-Manifestに以下を設定する。
+[AndroidManifest.xml](../app/src/main/AndroidManifest.xml) に次の権限を宣言する。
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
@@ -476,44 +374,20 @@ Manifestに以下を設定する。
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 ```
 
-必要に応じて以下も検討する。
-
-```xml
-<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-```
-
-ただし、1時間間隔の観測用途では秒単位の厳密性は不要なので、`SCHEDULE_EXACT_ALARM` を必須にしない設計を優先する。
-
 ### 15.2 実行時権限
 
-初回起動時に以下を要求する。
-
-- カメラ権限
-- 通知権限
-- 必要に応じてバッテリー最適化除外の案内
+- 試し撮りではカメラ権限を確認し、未許可なら要求する。
+- 撮影開始・再開時にはカメラ権限に加え、Android 13以降では通知権限も確認し、未許可なら要求する。
+- 初回の省電力設定の案内は権限要求とは別に表示する。正確なアラームの権限は要求しない。
 
 ---
 
 ## 16. 通知仕様
 
-撮影セッション中は常駐通知を表示する。
+常駐通知のタイトルにはアプリ名と状態を表示する。待機中・撮影中の本文には次回予定と保存枚数を表示し、一時停止中は進捗または一時停止の理由を表示する。
 
-通知タイトル:
-
-```text
-LongIntervalCamera 撮影中
-```
-
-通知本文:
-
-```text
-次回撮影: 2026-05-05 14:00 / 撮影済み: 12枚
-```
-
-通知アクション:
-
-- 一時停止（撮影中・待機中）
-- 再開（一時停止中）
+- 待機中・撮影中は `一時停止` を表示する。
+- 一時停止中は `再開` を表示する。
 
 通知のタップでアプリを開く。誤操作を防ぐため、停止は通知に置かない。
 
@@ -530,20 +404,18 @@ LongIntervalCamera 撮影中
 
 ### 17.1 カメラ初期化失敗
 
-- ログに `FAILED_CAMERA_INIT` を記録
-- 1回だけ短時間後にリトライしてよい
-- 連続失敗回数が3回以上なら `ERROR` 状態にする
+`FAILED_CAMERA_INIT` を記録し、次の予定で再度初期化する。初期化に3回連続で失敗した場合は `ERROR` で停止する。
 
 ### 17.2 撮影失敗
 
 - ログに `FAILED_CAPTURE` を記録
-- 次回予定は通常どおり予約する
+- 継続可能な場合は元の予定に沿って次回を予約する
 - 失敗分を直後に取り戻さない
 
 ### 17.2.1 撮影中の終了と一時停止
 
-- カメラに撮影を依頼した後で終了または一時停止した場合は、その画像を枚数とログに記録してから止める
-- 最大10秒を待つ。保存成功で目標に達したら完了を優先し、次の撮影を予約しない。
+- 撮影を依頼した後で終了または一時停止を押した場合、処理結果をログに記録し、保存に成功した画像を枚数に反映してから止める。
+- 処理の完了を最大10秒待つ。保存成功で目標に達したら完了を優先し、次の撮影を予約しない。
 - 枚数指定の最終撮影は依頼時に処理中の印を保存する。異常終了やタイムアウトで結果が不明のまま再開可能な場合は一時停止し、画像の確認を促す。自動で再撮影しない。
 
 ### 17.3 保存失敗
@@ -575,46 +447,29 @@ LongIntervalCamera 撮影中
 ### 18.1 基本方針
 
 - 1分以上の間隔では撮影時だけカメラを開く
-- 秒単位では開始確認時に発熱や電池消費について案内する
-- 1秒間隔の場合のみ、開始確認画面で端末の発熱と、撮影や保存が追いつかず一部の撮影を飛ばす可能性について注意を促す
-- プレビューは原則使わない
-- 画面は黒画面または消灯
+- 1分未満の間隔では開始確認時に発熱や電池消費について案内する
+- 1秒間隔の場合はさらに、撮影や保存が追いつかず一部の撮影を飛ばす可能性について注意を促す
+- 撮影中は直近の保存画像を表示し、ライブプレビューは使わない
+- 黒画面表示中は点灯を維持し、輝度を下げる
 - 充電しながらの運用を推奨する
 
 ### 18.2 初回案内
 
-初回起動時に以下を表示する。
-
-```text
-このアプリは長時間の定期撮影を行います。
-端末の省電力機能により、画面オフ中や長時間放置中に撮影が遅延または停止する場合があります。
-安定運用のため、バッテリー最適化から除外し、充電しながら使用してください。
-```
+初回起動時に `長時間運用の注意` を表示し、省電力機能で撮影が遅れたり止まったりする可能性を伝える。`省電力設定を開く` から端末の設定画面に移動できる。
 
 ---
 
-## 19. UI文言
+## 19. 撮影開始と終了の確認
 
 ### 19.1 開始確認
 
-```text
-撮影セッションを開始します。
+`撮影開始` を押すと、`撮影セッションを開始します` と表示する。準備画面の設定文、枚数・容量の目安、終了見込みなどに加え、通知と省電力機能について案内する。枚数指定では失敗や見送りによる終了の遅れ、1分未満の間隔では第18節の注意を加える。
 
-開始: 2026-05-05 12:00
-終了: 2026-06-05 12:00
-間隔: 1時間
-推定撮影枚数: 744枚
+`今すぐ` の開始時刻は、確認画面で `開始` を押した時点で決まる。
 
-撮影中は通知が表示されます。
-端末の省電力設定により撮影時刻が遅れる場合があります。
-```
+### 19.2 終了確認
 
-### 19.2 停止確認
-
-```text
-撮影セッションを停止しますか？
-停止後も撮影済み画像とログは保存されます。
-```
+撮影中の画面で `終了` を押すと、`撮影セッションを停止しますか？` と表示する。`停止` を押すと撮影を終える。撮影済みの画像とログは残る。
 
 ---
 
@@ -626,17 +481,20 @@ LongIntervalCamera 撮影中
 estimatedCount = floor((endTime - startTime) / interval) + 1
 ```
 
-例:
+開始時刻の1枚と、終了時刻にちょうど重なる予定を含める。以下は遅延や見送りがない場合の予定枚数で、保存に成功する枚数は端末の状態によって変わる。
 
-```text
-30日間、1時間間隔 = 721枚
-```
-
-開始時刻と終了時刻の両方で撮影するため、単純な 30 × 24 = 720 より1枚多くなる場合がある。
+| 撮影期間 | 間隔 | 予定枚数 |
+| --- | --- | ---: |
+| 30分（初期設定） | 1分 | 31枚 |
+| 1時間 | 10秒 | 361枚 |
+| 30日 | 1時間 | 721枚 |
+| 2026年5月5日正午から6月5日正午までの31日間 | 1時間 | 745枚 |
 
 枚数指定では初回が開始時刻なので、最短の所要時間は `(目標枚数 - 1) × 撮影間隔` となる。今回のセッションで保存に成功した累計を使い、既存ファイルや撮影後の削除は反映しない。失敗・見送り・一時停止で終了見込みは遅れる。撮れなかった分を続けて撮ることはしない。
 
-必要容量の目安も表示する。手動では総枚数と総容量の代わりに1時間あたりの枚数と容量を表示する。JPEGは1枚2 MBと仮定し、試し撮りをした場合はその実サイズを使う。1枚2 MBなら、10秒間隔で1時間なら361枚、約722 MBとなる。
+必要容量はJPEG 1枚を2 MBとして計算する。試し撮り後は、JPEG品質が変わらない限りその実測値を使う。たとえば1枚2 MBで361枚なら約722 MBとなる。
+
+手動では撮影間隔が1時間以下なら1時間あたり、1時間を超えて1日以下なら1日あたりの枚数と容量を表示する。1日を超える場合は何日ごとに1枚撮るかを表示する。
 
 ---
 
@@ -656,270 +514,55 @@ estimatedCount = floor((endTime - startTime) / interval) + 1
 
 ### 21.2 実機テスト
 
-最低限、以下を行う。
+以下は実機で確認するシナリオ。予定枚数と保存成功枚数を分けて扱う。
 
-#### 短時間テスト
-
-- 間隔: 1分
-- 期間: 10分
-- 期待結果: 10〜11枚程度撮影される
-
-#### 画面オフテスト
-
-- 間隔: 5分
-- 期間: 1時間
-- 画面オフ
-- 期待結果: 撮影が継続する、または遅延がログに残る
-
-#### 充電長時間テスト
-
-- 間隔: 1時間
-- 期間: 24時間
-- 充電接続
-- 期待結果: 24〜25枚撮影される
-
-#### 再起動テスト
-
-- セッション中に端末を再起動
-- アプリ起動
-- 未完了セッションを検出
-- 再開操作で次回撮影を予約できる
+| 条件 | 確認内容 |
+| --- | --- |
+| 1分間隔、10分間 | 予定11枚に対する保存枚数と時刻 |
+| 5分間隔、1時間、画面オフ | 予定13枚に対する保存枚数、撮影の継続と遅延 |
+| 1時間間隔、24時間、充電中 | 予定25枚に対する保存枚数と時刻 |
+| セッション中に端末を再起動 | 中断が通知され、アプリの再開操作で次回撮影を予約できること |
 
 ---
 
 ## 22. 受け入れ基準
 
-初期版の完成条件は以下。
-
-1. APKをビルドできる
-2. Android端末に直接インストールできる
-3. カメラ権限を要求できる
-4. アウトカメラでJPEG撮影できる
-5. 撮影間隔を指定できる
-6. 開始日時と終了日時を指定できる
-7. 1か月・1時間間隔の設定を保存できる
-8. 撮影中に常駐通知が出る
-9. 黒画面モードを表示できる
-10. 撮影画像が保存される
-11. 撮影ログが保存される
-12. 撮影失敗時にアプリがクラッシュしない
-13. 端末再起動後、未完了セッションを検出できる
-14. JPEGファイルがファイル名順で撮影日時順に並ぶ
-15. 動画生成機能を実装しない
+- APKをビルドし、端末に直接インストールできる。
+- カメラ権限を取得し、背面カメラで撮ったJPEGを撮影日時順に並べられるファイル名で保存できる。
+- 撮影間隔、開始日時、終了条件を設定し、1時間間隔で1か月間の撮影を予約できる。
+- 常駐通知と黒画面を表示できる。
+- 撮影結果をログに記録し、撮影に失敗してもクラッシュせずに継続・一時停止・停止を判断できる。
+- 端末再起動後に未完了セッションを検出できる。
 
 ---
 
-## 23. 推奨ディレクトリ構成
+## 23. ソースコードの配置
 
-```text
-app/
-  src/main/
-    java/com/example/longintervalcamera/
-      MainActivity.kt
-      BlackoutActivity.kt
-      FolderActivity.kt
-      LogActivity.kt
-      TestShotActivity.kt
-      ui/
-      notification/
-        SessionNotifier.kt
-      service/
-        CaptureForegroundService.kt
-      camera/
-        CameraCaptureManager.kt
-      scheduler/
-        CaptureAlarmScheduler.kt
-        CaptureAlarmReceiver.kt
-      data/
-        SessionConfig.kt
-        SessionStatus.kt
-        SessionRepository.kt
-      logging/
-        CaptureLogger.kt
-      storage/
-        ImageStorageManager.kt
-      util/
-        BatteryUtils.kt
-        StorageUtils.kt
-        TimeUtils.kt
-    AndroidManifest.xml
-```
+Kotlinのソースは [app/src/main/kotlin/com/example/longintervalcamera/](../app/src/main/kotlin/com/example/longintervalcamera/) にある。表示文言は [英語](../app/src/main/res/values/strings.xml) と [日本語](../app/src/main/res/values-ja/strings.xml) で管理する。
+
+| ディレクトリ | 主な役割 |
+| --- | --- |
+| [ui](../app/src/main/kotlin/com/example/longintervalcamera/ui/) | 準備画面、撮影中画面、詳細設定、表示形式とテーマ |
+| [data](../app/src/main/kotlin/com/example/longintervalcamera/data/) | 設定入力の検証、終了条件、セッションの状態管理 |
+| [service](../app/src/main/kotlin/com/example/longintervalcamera/service/)・[scheduler](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/) | 撮影の実行、アラーム、端末再起動時の処理 |
+| [camera](../app/src/main/kotlin/com/example/longintervalcamera/camera/) | CameraXの接続、自動調整の安定待ち、JPEG撮影 |
+| [storage](../app/src/main/kotlin/com/example/longintervalcamera/storage/)・[logging](../app/src/main/kotlin/com/example/longintervalcamera/logging/) | 画像とログの保存・読み出し、CSVの生成と解析 |
+| [notification](../app/src/main/kotlin/com/example/longintervalcamera/notification/) | 進捗、完了、エラー、中断の通知 |
+| [util](../app/src/main/kotlin/com/example/longintervalcamera/util/) | 撮影予定と枚数の計算、日時・電池残量・空き容量の処理 |
 
 ---
 
-## 24. 実装方針詳細
+## 24. 主な処理の流れ
 
-### 24.1 MainActivity
-
-責務:
-
-- 設定入力
-- セッション開始
-- セッション停止
-- 状態表示
-- 権限要求
-- 黒画面起動
-
-### 24.2 CaptureForegroundService
-
-責務:
-
-- 撮影セッション中の常駐処理
-- 通知表示
-- 撮影要求の受け取り
-- 撮影後の次回予約
-- 停止・一時停止処理
-
-### 24.3 CaptureAlarmReceiver
-
-責務:
-
-- AlarmManagerからの通知を受け取る
-- ForegroundServiceに撮影要求を渡す
-
-### 24.4 CameraCaptureManager
-
-責務:
-
-- CameraX初期化
-- アウトカメラ選択
-- ImageCapture実行
-- 撮影成功・失敗の結果返却
-
-### 24.5 CaptureAlarmScheduler
-
-責務:
-
-- 次回撮影時刻の予約
-- 既存予約のキャンセル
-- Doze考慮のアラーム設定
-
-### 24.6 SessionRepository
-
-責務:
-
-- セッション設定の保存
-- セッション状態の更新
-- アプリ起動時の状態復元
-
-### 24.7 CaptureLogger
-
-責務:
-
-- CSVログ作成
-- 各撮影結果の追記
-- エラー内容の記録
+1. [MainActivity](../app/src/main/kotlin/com/example/longintervalcamera/MainActivity.kt) が [SetupPanel](../app/src/main/kotlin/com/example/longintervalcamera/ui/SetupPanel.kt) と [OptionsPanel](../app/src/main/kotlin/com/example/longintervalcamera/ui/OptionsPanel.kt) の設定を受け取り、[SessionForm](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionForm.kt) による入力検証を経て開始を確認する。
+2. [SessionRepository](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionRepository.kt) に設定を保存し、[CaptureForegroundService](../app/src/main/kotlin/com/example/longintervalcamera/service/CaptureForegroundService.kt) が次の撮影を手配する。
+3. 1分以上の間隔で次回撮影が未来の場合は [CaptureAlarmScheduler](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmScheduler.kt) がアラームを予約する。[CaptureAlarmReceiver](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmReceiver.kt) は保存済みの状態と予定時刻を照合してから、撮影要求をサービスに渡す。
+4. [CameraCaptureManager](../app/src/main/kotlin/com/example/longintervalcamera/camera/CameraCaptureManager.kt) が撮影し、[ImageStorageManager](../app/src/main/kotlin/com/example/longintervalcamera/storage/ImageStorageManager.kt) が保存先を管理する。[CaptureLogger](../app/src/main/kotlin/com/example/longintervalcamera/logging/CaptureLogger.kt) が結果を記録する。
+5. サービスが進捗を更新して継続・完了・一時停止・停止を判断し、[SessionNotifier](../app/src/main/kotlin/com/example/longintervalcamera/notification/SessionNotifier.kt) が通知を更新する。
+6. [FolderActivity](../app/src/main/kotlin/com/example/longintervalcamera/FolderActivity.kt) と [LogActivity](../app/src/main/kotlin/com/example/longintervalcamera/LogActivity.kt) からセッションごとに画像とログを確認・共有できる。
 
 ---
 
-## 25. Codexへの実装指示
+## 25. 初期設計の記録
 
-以下をCodexに渡す。
-
-```text
-Build an Android Kotlin app named LongIntervalCamera.
-
-The app is for personal sideload use only, not for Google Play distribution.
-
-Purpose:
-Create a long-duration interval camera app that captures still JPEG images using only the rear camera at a user-defined interval, for example once every hour for one month.
-
-Core requirements:
-- Kotlin Android app.
-- Use CameraX for camera capture.
-- Use only the rear camera.
-- Save still images as JPEG files.
-- User can configure:
-  - start datetime
-  - end datetime
-  - interval value and unit
-  - JPEG quality
-  - minimum battery percentage
-  - minimum free storage
-  - blackout screen mode on/off
-- The app must support long sessions such as 1 month with 1 hour interval.
-- During a session, run a foreground service with a persistent notification.
-- Show notification actions for pause and stop.
-- Provide a black screen Activity with minimum brightness for low-power operation.
-- Use AlarmManager for intervals of at least one minute. For shorter intervals, track elapsed time in the foreground service and skip missed shots.
-- Do not use repeating alarms. Schedule the next capture after each capture.
-- Store session state persistently using DataStore or SharedPreferences.
-- Store a CSV log for each session.
-- Each log row must include:
-  session_id, scheduled_time, actual_time, result, file_path, battery_percent, free_space_bytes, error_type, error_message.
-- Use CameraX ImageCapture.takePicture().
-- Reuse the camera for intervals under one minute. Otherwise release it after each capture.
-- If a capture fails, log the failure and continue with the next scheduled capture.
-- If storage is too low, stop the session with an error.
-- If battery is too low, skip the capture and schedule the next one.
-- On app launch, detect unfinished sessions and allow the user to resume scheduling.
-- On device reboot, automatic resume is optional, but unfinished session detection is required.
-- The app must not crash if the camera is temporarily unavailable.
-- Do not implement video generation. The app only captures and stores JPEG files.
-- File names must be sortable by capture datetime using yyyyMMdd_HHmmss_SSS.jpg.
-
-Suggested package:
-com.example.longintervalcamera
-
-Suggested modules/classes:
-- MainActivity
-- BlackoutActivity
-- CaptureForegroundService
-- CaptureAlarmReceiver
-- CaptureAlarmScheduler
-- CameraCaptureManager
-- SessionConfig
-- SessionStatus
-- SessionRepository
-- CaptureLogger
-- ImageStorageManager
-- BatteryUtils
-- StorageUtils
-- TimeUtils
-
-Use a simple UI. Functionality and reliability are more important than visual design.
-```
-
----
-
-## 26. 実装上の優先順位
-
-### Phase 1: 最小実用版
-
-- カメラ権限
-- アウトカメラ撮影
-- JPEG保存
-- 手動撮影テスト
-- 1分間隔テスト
-- CSVログ
-
-### Phase 2: 長期撮影版
-
-- 開始日時・終了日時
-- 1時間間隔対応
-- Foreground Service
-- AlarmManager
-- 黒画面
-- バッテリー・空き容量チェック
-
-### Phase 3: 安定運用版
-
-- 再起動後の未完了セッション検出
-- リトライ制御
-- 詳細ログ
-- 保存フォルダ表示
-- 設定エクスポート
-
----
-
-## 27. 最終判断
-
-この用途では、動画タイムラプスアプリではなく、長期観測用の静止画インターバル撮影アプリとして設計するべきである。
-
-Google Play公開なしなら、仕様はかなり単純化できる。重要なのは、ストア審査対応ではなく、次の3点である。
-
-1. Foreground Service + 通知で明示的に撮影中であること
-2. 撮影間隔に応じてサービス内の待機とAlarmManagerを使い分けること
-3. 撮影成功・失敗・遅延をすべてログに残すこと
-
-この仕様なら、Codexで段階的に実装させる対象として現実的である。
+初期の実装依頼文、開発の優先順位、当時検討した機能は [v1.4.1タグに残る旧仕様書の第25〜27節](https://github.com/shiromatz/android-interval-timer-camera/blob/v1.4.1/docs/LongIntervalCamera_spec.md#25-codexへの実装指示) を参照。旧仕様書にある設定のエクスポートなど、当時の候補にはv1.4.1に含まれないものもある。

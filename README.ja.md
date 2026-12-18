@@ -1,19 +1,28 @@
-# LongIntervalCamera
+<p align="center">
+  <img src="docs/icon.svg" width="84" height="84" alt="">
+</p>
 
-[English](README.md) | 日本語
+<h1 align="center">LongIntervalCamera</h1>
 
-Androidスマートフォンを長期観測用のインターバル静止画カメラとして使うための個人向けアプリです。
+<p align="center">
+  <a href="README.md">English</a> · 日本語 · <a href="https://github.com/shiromatz/android-interval-timer-camera/releases/latest">最新版のAPK</a>
+</p>
 
-APKを端末に直接インストールして使います。指定した間隔でアウトカメラを使って撮影し、JPEG画像とCSVログをセッションごとに保存します。
+花が開くまでの1時間も、庭の季節の移り変わりも、Androidスマートフォンの背面カメラで定点撮影できます。撮影間隔は最短1秒から、数日おきまで設定できます。一連の撮影をセッションとしてまとめ、JPEG画像とCSVログを保存します。
+
+| 新しい撮影 | 撮影中 | 画像一覧 |
+| :---: | :---: | :---: |
+| ![今すぐ撮影を始め、1分ごとに30分間で約31枚撮る設定](docs/screenshots/ja/setup.png) | ![最新の花の写真、次の撮影までの残り時間、目標30枚のうち15枚を保存した状態](docs/screenshots/ja/capture.png) | ![花が開く様子を新しい順に並べた15枚の写真](docs/screenshots/ja/photos.png) |
+
+*画面はAndroid 15エミュレーターで動作するv1.4.1です。[花の写真](#ライセンス)と時刻には説明用のサンプルを使っています。*
 
 ## すぐ試す
 
-1. [GitHub Releases](https://github.com/shiromatz/android-interval-timer-camera/releases/latest) を開きます。
-2. 最新リリースの `LongIntervalCamera-release.apk` をAndroid端末へダウンロードします。
-3. ダウンロードしたAPKを開いてインストールします。
-4. 端末で提供元不明アプリの許可を求められた場合は、このAPKのインストールを許可します。
+1. Android端末で [GitHub Releases](https://github.com/shiromatz/android-interval-timer-camera/releases/latest) を開き、`LongIntervalCamera-release.apk` をダウンロードします。
+2. APKを開きます。Androidに許可を求められたら、ファイルを開いたアプリからのインストールを許可します。
+3. LongIntervalCameraをインストールして開きます。[初期設定](#使い方)では、1分ごとに30分間撮影します。
 
-PCにダウンロードしてADBでインストールする場合:
+PCにダウンロードした場合は、端末をUSB接続してADBでインストールすることもできます。
 
 ```powershell
 adb install -r LongIntervalCamera-release.apk
@@ -21,44 +30,38 @@ adb install -r LongIntervalCamera-release.apk
 
 ## 主な機能
 
-- アウトカメラのみを使ったJPEG撮影
-- 今すぐ、または指定した日時に撮影を開始し、期間・終了日時・保存枚数・手動のいずれかで終了
-- 秒・分・時間・日単位のインターバル設定
-- セッションごとの保存フォルダ作成
-- 撮影成功、失敗、スキップ結果のCSVログ保存
-- Foreground Serviceと通知による長時間撮影
-- 一時停止、再開、停止
-- 撮影中に画面を暗くする黒画面表示
-- 端末再起動後の未完了セッション検出
-- 試し撮りによる構図と画像サイズの確認
-- 保存済み画像のサムネイル一覧、共有、削除
-- 撮影ログの表示、失敗・見送りの絞り込み、CSVの共有
-- ライト・ダークテーマ（初期値は端末の設定に合わせる）
-- 日本語表示（端末の言語が日本語の場合）と英語表示（その他の言語）
+- 今すぐ撮影を始めるか、開始日時を予約できます。終了条件は期間・日時・保存枚数・手動の4種類です。
+- 試し撮りで構図と1枚の容量を確認できます。保存先フォルダ名、JPEG品質、電池残量と空き容量の下限も設定できます。
+- 通知から進み具合の確認、一時停止、再開ができます。撮影中は黒画面にして明るさを抑えられます。
+- 撮影ごとに画像を一覧で確認し、選んで共有・削除できます。ログは失敗・見送りに絞り込んだり、CSVで共有したりできます。
+- テーマは端末に合わせる・ライト・ダークから選べます。端末の言語が日本語なら日本語、それ以外は英語で表示します。
 
 ## 対象環境
 
 - Android 8.0以上
-- アウトカメラ搭載端末
-
-開発と動作確認はPixel 6aを主対象にしています。
+- 背面カメラ搭載端末
 
 ## 使い方
 
-1. アプリを起動し、`試し撮り` で写り方と1枚の容量を確かめます。試し撮りの画像は保存されません。
-2. 画面上部の文（初期値は「今すぐ / 1分 ごとに / 30分 のあいだ撮る」）の値を押し、開始、撮影間隔、終了を変えます。値を押すと下に入力欄が開き、`決定` で閉じます。数字は直接入力でき、全角数字も使えます。日時はカレンダーと時計からも選べます。
-3. 文の下に、枚数と必要容量の目安、終わる時刻が表示されます。設定に誤りがあると `設定を確認` と理由が表示され、`撮影開始` は押せません。
-4. `端末の準備ができています` の代わりに警告が出ていれば対応します。
-5. 保存先フォルダ名、JPEG品質、電池残量と空き容量の下限、テーマを変える場合は、右上のボタンから `詳細設定` を開きます。
-6. `撮影開始` を押します。
-7. 撮影中の画面では、最新の画像、次の撮影までの時間、撮影済みの枚数、終わる時刻、失敗した撮影を確認できます。通知からも状態の確認、一時停止、再開ができます。
-8. 画面表示を抑えたい場合は `画面を暗くする` を押します。`撮影中は画面を暗くする` をオンにしておくと、撮影開始と同時に暗くなります。元に戻すには画面を長押しします。
+1. `試し撮り` で構図を確認します。画像は保存されませんが、JPEG品質が同じ間は、この1枚の容量をもとに必要な空き容量を計算します。
+2. 画面上部の文で、開始・撮影間隔・[終了条件](#撮影終了条件を選ぶ)のうち、変えたい値をタップします。数値を入力するか候補から選び、`決定` を押します。全角数字も使えます。日時はカレンダーと時計からも選べます。
+3. 枚数と必要容量の目安、終了予定を確認し、端末の警告が出ていれば対処します。`設定を確認` と表示されたら、指摘された値を直すと `撮影開始` を押せます。
+4. 保存先フォルダ名、JPEG品質、電池残量と空き容量の下限、テーマを変えるには、右上のスライダーのアイコンから `詳細設定` を開きます。
+5. `撮影開始` を押し、予定を確認して `開始` を押します。初期設定では開始直後に1枚目、30分後に31枚目を撮る予定です。
 
-撮影中の `画像` または準備画面の `前回の撮影` を押すと、画像が新しい順に並びます。タップすると画像を開きます。共有や削除をするには `選択` を押すか、画像を長押しして選びます。以前の撮影は `他の撮影` から開けます。
+| 撮影間隔 | 終了条件 | 詳細設定 |
+| :---: | :---: | :---: |
+| ![数値入力や増減ボタン、候補から10秒間隔に設定する画面](docs/screenshots/ja/interval.png) | ![終了条件に枚数を選び、300枚で約600 MBと表示された画面](docs/screenshots/ja/end-condition.png) | ![保存先フォルダ名、JPEG品質、電池残量と空き容量の下限、テーマの設定](docs/screenshots/ja/settings.png) |
 
-撮影の完了、エラーによる停止、端末の再起動による中断は、通知でお知らせします。
+### 撮影中と撮影後の操作
 
-試し撮りを含め、カメラを開くたびに、初期化の後で自動露出・オートフォーカス・ホワイトバランスが安定するまで最大5秒待ちます。端末から取得できる情報をもとに、調整中の項目がない状態が5フレーム続いたら撮影します。5秒経っても安定を確認できない場合は、そのまま撮影を試みます。
+初期設定では `撮影中は画面を暗くする` がオンです。黒画面を1.5秒長押しし、確認画面で黒画面を閉じると、撮影を続けたまま進み具合を確認できます。再び暗くするには `画面を暗くする` を押します。
+
+撮影中は最新の画像、次の撮影までの残り時間、保存枚数、失敗の有無がわかります。一時停止と再開は、撮影中の画面からも通知からも操作できます。途中で撮影を終えるときは `終了` を押し、確認画面で `停止` を押します。
+
+撮影中の `画像` または準備画面の `前回の撮影` から画像一覧を開けます。サムネイルをタップすると画像が開きます。共有や削除をするには `選択` を押すか、画像を長押しします。さらに前の画像は `他の撮影` から開けます。
+
+撮影の完了、エラーによる停止、端末の再起動による中断は通知でお知らせします。端末を再起動した後は、アプリを開いて `再開` を押すと、未完了の撮影を続けられます。
 
 ### 撮影終了条件を選ぶ
 
@@ -67,7 +70,7 @@ adb install -r LongIntervalCamera-release.apk
 | 期間 | 秒・分・時間・日を単位に整数で入力するか、30分（初期値）・1時間・1日・1週間・30日・365日から選びます。 |
 | 日時 | 終了する日付と時刻を分単位で入力するか、カレンダーと時計から選びます。 |
 | 枚数 | 保存したい枚数を入力するか、100枚・300枚・600枚・1000枚から選びます。 |
-| 手動 | 1時間あたりの枚数と必要容量の目安を確認します。撮影を終えるときは撮影中の画面で `終了` を押します。 |
+| 手動 | 撮影のペースを確認し、空き容量に注意します。撮影を終えるときは撮影中の画面で `終了` を押します。 |
 
 最初の1枚は開始時刻に撮影します。期間や終了日時を指定し、終了時刻が撮影予定と重なる場合は、その回も含みます。たとえば10秒間隔で5分間なら、予定は31枚です。
 
@@ -79,7 +82,7 @@ adb install -r LongIntervalCamera-release.apk
 
 ### 秒単位で撮影する
 
-撮影間隔の単位に `秒` を選び、1〜59を入力します。開始・終了日時は従来どおり分単位です。撮影の合間もカメラを開いたままにするため、安定を待つのは初回とカメラを開き直したときだけです。
+撮影間隔の単位に `秒` を選び、1〜59を入力します。開始・終了日時は分単位で指定します。撮影の合間もカメラを開いたままにするため、[自動調整の安定](#カメラを開いてから撮影するまで)を待つのは初回とカメラを開き直したときだけです。
 
 カメラの準備や撮影、保存が次の予定時刻までに終わらない場合は、その回を飛ばし、以降は元の予定に沿って撮影します。このように飛ばした回は「失敗・見送り」の件数に含まれず、CSVにも個別の記録は残りません。
 
@@ -87,29 +90,23 @@ adb install -r LongIntervalCamera-release.apk
 
 画面を消すと撮影が遅れる場合があるため、画面を点灯したまま輝度を下げる黒画面表示をおすすめします。カメラの接続を維持するため、発熱や電池消費が増えることがあります。10秒間隔で1時間撮影すると最大361枚で、JPEGが1枚2 MBなら約722 MBです。実際の容量は画像によって変わります。
 
+### カメラを開いてから撮影するまで
+
+試し撮りを含め、カメラを開くたびに、初期化の後で自動露出・オートフォーカス・ホワイトバランスが安定するまで最大5秒待ちます。端末から取得できる情報をもとに、調整中の項目がない状態が5フレーム続いたら撮影します。5秒経っても安定を確認できない場合は、そのまま撮影を試みます。
+
 ## 保存先
 
-撮影画像は共有Pictures配下に保存します。
+JPEG画像は撮影ごとに共有ストレージのフォルダに保存され、ファイル管理アプリからも開けます。
 
 ```text
-Pictures/LongIntervalCamera/{session_id}/
+Pictures/LongIntervalCamera/{session_id}/yyyyMMdd_HHmmss_SSS.jpg
 ```
 
-各セッションフォルダにはJPEG画像が保存されます。Google Filesなどのファイル管理アプリからも参照できます。CSVログはアプリ内の `ログ表示` から確認でき、`CSVを共有` で他のアプリへ渡せます。
+フォルダ名の初期値は `session_20260505_120000` のように開始日時で決まります。名前を指定する場合は撮影前に `詳細設定` を開きます。
 
-画像ファイル名:
+撮影中の画面または画像一覧で `ログ` を押すと、その撮影の記録を確認できます。`capture_log.csv` は画像と同じフォルダかアプリの管理領域に保存されます。`失敗・見送りのみ` を選んでいても、`CSVを共有` では全件を `{session_id}_capture_log.csv` として共有します。
 
-```text
-yyyyMMdd_HHmmss_SSS.jpg
-```
-
-ログファイル:
-
-```text
-capture_log.csv
-```
-
-撮影時の `actual_time` には、アプリがカメラに撮影を依頼する直前の時刻を記録します。シャッター時刻や保存完了時刻とは異なります。
+撮影の遅れを調べるには、予定時刻の `scheduled_time` と `actual_time` を比較します。撮影に成功した行の `actual_time` は、アプリがカメラに撮影を依頼する直前の時刻です。シャッターが切れた時刻や保存完了時刻とは異なります。
 
 ## 注意
 
@@ -122,33 +119,33 @@ capture_log.csv
 
 ### ビルド
 
-開発環境ではKotlin、Android Gradle Plugin、CameraXを使用します。
+アプリはKotlin、AndroidのView、CameraXを使っています。撮影時刻の計算、保存先、エラー処理の詳細は[仕様書](docs/LongIntervalCamera_spec.md)を参照してください。
 
-Android SDKが利用できる環境でdebug APKを生成します。
+JDK 17とAndroid SDK Platform 36を用意して、debug APKをビルドします。
 
 ```powershell
 .\gradlew.bat :app:assembleDebug
 ```
 
-テストとlintを含めて確認する場合:
+単体テストとlintも実行するには、次のコマンドを使います。
 
 ```powershell
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug --no-daemon
 ```
 
-生成されるdebug APK:
+debug APKは次の場所に生成されます。
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-公開配布用のrelease APKは、release署名用の環境変数を設定した状態で生成します。
+ローカルで署名済みのrelease APKを作るには、ビルド前に環境変数 `RELEASE_KEYSTORE_PATH`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD` を設定します。
 
 ```powershell
 .\gradlew.bat :app:assembleRelease
 ```
 
-生成されるrelease APK:
+release APKは次の場所に生成されます。
 
 ```text
 app/build/outputs/apk/release/app-release.apk
@@ -164,7 +161,7 @@ USBデバッグを有効にした端末を接続し、ADBでインストール�
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-端末が認識されているか確認する場合:
+接続中の端末は次のコマンドで確認できます。
 
 ```powershell
 adb devices -l
@@ -172,7 +169,7 @@ adb devices -l
 
 ### リリース
 
-GitHub Releases向けの署名済みAPKは、`v*` タグをpushするとGitHub Actionsで自動生成されます。
+`v*` タグをpushすると、[GitHub Actions](.github/workflows/android-apk.yml) が署名済みAPKをビルドし、GitHub Releasesに公開します。
 
 事前にGitHub repository secretsへ以下を登録してください。
 
@@ -183,7 +180,7 @@ RELEASE_KEY_ALIAS
 RELEASE_KEY_PASSWORD
 ```
 
-`RELEASE_KEYSTORE_BASE64` はrelease keystoreをBase64化した値です。PowerShellでは以下で作成できます。
+`RELEASE_KEYSTORE_BASE64` はrelease keystoreをBase64化した値です。PowerShellでは次のコマンドで新しい鍵を作成できます。既存アプリの更新には、これまでと同じ署名鍵を使ってください。
 
 ```powershell
 New-Item -ItemType Directory -Force .release
@@ -196,15 +193,29 @@ keytool -genkeypair -v -keystore .release\longintervalcamera-release.jks -alias 
 [Convert]::ToBase64String([IO.File]::ReadAllBytes(".release\longintervalcamera-release.jks"))
 ```
 
-タグをpushすると、GitHub Releaseに `LongIntervalCamera-release.apk` と `LongIntervalCamera-release.apk.sha256` が添付されます。
+タグをpushすると、GitHub Releaseに `LongIntervalCamera-release.apk` と `LongIntervalCamera-release.apk.sha256` が添付されます。下の例のタグ名は、リリース対象の未使用のバージョンに置き換えてください。
 
 ```powershell
 git tag v1.0.1
 git push origin v1.0.1
 ```
 
+## ドキュメントとローカル開発のCI/CD
+
+`main` へのpushとプルリクエストでは、変更が次の範囲に収まる場合に限り、[パスの判定処理](scripts/ci-impact.mjs)によりAndroidビルドを省略します。
+
+- `docs/` と `notes/` 配下の `.md` と `.txt`、リポジトリ直下の `AGENTS.md`、`PLANS.md`、`README.md`
+- `.vscode/` 配下の `settings.json`、`extensions.json`、`launch.json`、`tasks.json`
+- `.devcontainer/`、`local-dev/`、`scripts/local-dev/` 配下のファイル
+
+ローカル開発用のディレクトリは手動作業専用です。アプリ本体、ビルドスクリプト、CIからは読み込まないでください。
+
+`README.ja.md` やスクリーンショットなど、上記以外のファイルを変更すると通常のビルドが走ります。Gitで変更前後を比較できない場合、手動実行時、リリースタグのpush時も同様です。パスの判定処理は `node --test scripts/ci-impact.node-test.mjs` でテストできます。
+
 ## ライセンス
 
 このプロジェクトはMIT Licenseで公開しています。詳細は [LICENSE](LICENSE) を参照してください。
+
+画面例に使った花の写真は、Wikimedia CommonsにあるAjith Samuel氏の動画 [*Opening up to the world... a macro time lapse.*](https://commons.wikimedia.org/wiki/File:Time-lapse_of_a_flower_blooming.webm)（[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)）から切り出したものです。プレビューとサムネイルでは、アプリが表示枠に合わせて画像をトリミングしています。
 
 アプリに含む書体 [Zen Maru Gothic](https://github.com/googlefonts/zen-marugothic) と [Saira](https://github.com/Omnibus-Type/Saira) は SIL Open Font License 1.1 で配布されています。ライセンス文は [app/src/main/assets/licenses](app/src/main/assets/licenses) にあります。Zen Maru Gothic は、よく使う文字に絞り、数字と漢字が行の中央に来るよう縦位置を調整した版です。作り直すときは [scripts/subset-fonts.py](scripts/subset-fonts.py) を使います。
