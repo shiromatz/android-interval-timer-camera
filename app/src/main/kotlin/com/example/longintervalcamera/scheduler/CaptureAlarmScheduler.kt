@@ -5,21 +5,30 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 
 class CaptureAlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
-    fun schedule(scheduledTimeMillis: Long, leadMillis: Long) {
+    fun schedule(scheduledTimeMillis: Long, leadMillis: Long, preferExact: Boolean) {
         // Wake for preparation, but keep the photo's original deadline as the slot identity.
         val triggerAtMillis = (scheduledTimeMillis - leadMillis)
             .coerceAtLeast(System.currentTimeMillis() + MIN_DELAY_MILLIS)
         val pendingIntent = capturePendingIntent(context, scheduledTimeMillis)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-        } else {
-            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+        if (preferExact && canUseExactAlarm()) {
+            try {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                return
+            } catch (denied: SecurityException) {
+                // Access may have changed since the check. Keep the same slot and a wakeup.
+                Log.w("IntervalCapture", "Exact wakeup unavailable, using an inexact alarm", denied)
+            }
         }
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
     }
+
+    fun canUseExactAlarm(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     fun cancel() {
         alarmManager.cancel(capturePendingIntent(context, 0L))

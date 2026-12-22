@@ -23,7 +23,7 @@ class SessionRepository(context: Context) {
             captureLocks = CaptureLocks.decode(prefs.getString(KEY_CAPTURE_LOCKS, null)),
             minBatteryPercent = prefs.getInt(KEY_MIN_BATTERY, 10),
             minFreeSpaceBytes = prefs.getLong(KEY_MIN_FREE_SPACE, DEFAULT_MIN_FREE_SPACE_BYTES),
-            blackoutModeEnabled = prefs.getBoolean(KEY_BLACKOUT, true),
+            screenMode = ScreenMode.restore(prefs.getString(KEY_SCREEN_MODE, null), prefs.getBoolean(KEY_BLACKOUT, true)),
             status = runCatching {
                 SessionStatus.valueOf(prefs.getString(KEY_STATUS, SessionStatus.NOT_CONFIGURED.name)!!)
             }.getOrDefault(SessionStatus.NOT_CONFIGURED),
@@ -57,6 +57,7 @@ class SessionRepository(context: Context) {
             .putString(KEY_CAPTURE_LOCKS, config.captureLocks?.encode())
             .putInt(KEY_MIN_BATTERY, config.minBatteryPercent)
             .putLong(KEY_MIN_FREE_SPACE, config.minFreeSpaceBytes)
+            .putString(KEY_SCREEN_MODE, config.screenMode.name)
             .putBoolean(KEY_BLACKOUT, config.blackoutModeEnabled)
             .putString(KEY_STATUS, config.status.name)
             .putNullableLong(KEY_NEXT_CAPTURE, config.nextCaptureTimeMillis)
@@ -111,6 +112,7 @@ class SessionRepository(context: Context) {
         private const val KEY_MIN_BATTERY = "min_battery"
         private const val KEY_MIN_FREE_SPACE = "min_free_space"
         private const val KEY_BLACKOUT = "blackout"
+        private const val KEY_SCREEN_MODE = "screen_mode"
         private const val KEY_STATUS = "status"
         private const val KEY_NEXT_CAPTURE = "next_capture"
         private const val KEY_CAPTURED_COUNT = "captured_count"

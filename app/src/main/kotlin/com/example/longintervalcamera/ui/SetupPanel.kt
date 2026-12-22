@@ -1,23 +1,32 @@
 package com.example.longintervalcamera.ui
 
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.os.Bundle
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import androidx.core.graphics.Insets
+import androidx.core.text.buildSpannedString
+import androidx.core.text.inSpans
 import com.example.longintervalcamera.R
 import com.example.longintervalcamera.data.CaptureLocks
 import com.example.longintervalcamera.data.EndCondition
 import com.example.longintervalcamera.data.EndMode
 import com.example.longintervalcamera.data.FormError
+import com.example.longintervalcamera.data.ScreenMode
 import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionForm
 import com.example.longintervalcamera.data.SessionStatus
+import com.example.longintervalcamera.scheduler.CaptureAlarmScheduler
 import com.example.longintervalcamera.storage.ImageStorageManager
 import com.example.longintervalcamera.util.BatteryUtils
 import com.example.longintervalcamera.util.CaptureInterval
@@ -42,7 +51,7 @@ class SetupPanel(
     onStart: () -> Unit,
     private val onEditorChanged: () -> Unit
 ) {
-    private enum class Editor { START, INTERVAL, END }
+    private enum class Editor { START, INTERVAL, END, SCREEN }
 
     private var editor: Editor? = null
 
@@ -62,8 +71,16 @@ class SetupPanel(
     private val noteText = activity.text(size = 14f, bold = true)
 
     private val testShotRow = ListRow(activity, R.drawable.ic_camera, onTestShot)
-    private val blackoutSwitch = activity.pillSwitch(string(R.string.label_blackout_mode), ::onFormChanged)
-    private val blackoutRow = ListRow(activity, R.drawable.ic_moon, null, blackoutSwitch)
+    private val scheduler = CaptureAlarmScheduler(activity)
+    private val screenRow = ListRow(activity, R.drawable.ic_moon, { toggle(Editor.SCREEN) })
+    private val screenChoices = ScreenMode.entries.associateWith { mode -> screenChoice(mode) }
+    private val screenGroup = RadioGroup(activity).apply {
+        screenChoices.values.forEach { addView(it, MATCH_PARENT, WRAP_CONTENT) }
+        setOnCheckedChangeListener { _, _ -> onFormChanged() }
+    }
+    private val screenMode: ScreenMode
+        get() = screenChoices.entries.firstOrNull { it.value.isChecked }?.key ?: ScreenMode.DIM
+    private val shortScreenNote = activity.text(string(R.string.screen_short_note), 13f, R.color.text_secondary)
     private val deviceRow = ListRow(activity, R.drawable.ic_check, { OptionsPanel.openPowerSettings(activity) })
     private val previousRow = ListRow(activity, R.drawable.ic_photos, onShowImages)
 
@@ -106,11 +123,12 @@ class SetupPanel(
     private val countControls = group(countStepper, countChips)
     private val manualNote = activity.text(string(R.string.manual_notice), 15f, R.color.text_secondary)
 
-    private val home = group(testShotRow, blackoutRow, deviceRow, previousRow, gap = 0)
+    private val home = group(testShotRow, screenRow, deviceRow, previousRow, gap = 0)
     private val editors = mapOf(
         Editor.START to section(R.string.label_start, startMode, startFields),
         Editor.INTERVAL to section(R.string.label_capture_interval, intervalStepper, intervalUnits, intervalChips),
-        Editor.END to section(R.string.label_end_condition, endMode, durationControls, endFields, countControls, manualNote)
+        Editor.END to section(R.string.label_end_condition, endMode, durationControls, endFields, countControls, manualNote),
+        Editor.SCREEN to section(R.string.screen_power, screenGroup, shortScreenNote)
     )
 
     private val startButton = activity.primaryButton(string(R.string.button_start_capture), onStart)
@@ -166,8 +184,34 @@ class SetupPanel(
     val isEditing: Boolean get() = editor != null
 
     init {
-        blackoutRow.show(string(R.string.label_blackout_mode), string(R.string.blackout_note))
         applyInsets(Insets.NONE)
+    }
+
+    private fun screenTitle(mode: ScreenMode) = string(when (mode) {
+        ScreenMode.DIM -> R.string.screen_dim
+        ScreenMode.TIMING -> R.string.screen_timing
+        ScreenMode.BATTERY -> R.string.screen_battery
+    })
+
+    private fun screenChoice(mode: ScreenMode) = RadioButton(activity).apply {
+        id = View.generateViewId()
+        val note = when (mode) {
+            ScreenMode.DIM -> R.string.screen_dim_note
+            ScreenMode.TIMING -> R.string.screen_timing_note
+            ScreenMode.BATTERY -> R.string.screen_battery_note
+        }
+        text = buildSpannedString {
+            append(screenTitle(mode)).append('\n')
+            inSpans(RelativeSizeSpan(0.85f), ForegroundColorSpan(activity.getColor(R.color.text_secondary))) {
+                append(string(note))
+            }
+        }
+        typeface = Fonts.medium(activity)
+        textSize = 16f
+        setTextColor(activity.getColor(R.color.text_primary))
+        buttonTintList = ColorStateList.valueOf(activity.getColor(R.color.link))
+        setPaddingRelative(activity.dp(8), activity.dp(10), 0, activity.dp(10))
+        minHeight = activity.dp(48)
     }
 
     /** The header colour runs behind the status bar. */
@@ -213,7 +257,7 @@ class SetupPanel(
             val unit = CaptureInterval.fromMillis(interval)
             intervalStepper.edit.setText((interval / unit.unitMillis).toString())
             intervalUnits.select(unit.ordinal)
-            blackoutSwitch.isChecked = previous?.blackoutModeEnabled ?: true
+            screenGroup.check(screenChoices.getValue(previous?.screenMode ?: ScreenMode.DIM).id)
         }
         closeEditor()
     }
@@ -223,7 +267,7 @@ class SetupPanel(
         state.putStringArray(KEY_TEXTS, edits().map { it.text.toString() }.toTypedArray())
         state.putIntArray(KEY_CHOICES, choices().map { it.selected }.toIntArray())
         state.putString(KEY_EDITOR, editor?.name)
-        state.putBoolean(KEY_BLACKOUT, blackoutSwitch.isChecked)
+        state.putString(KEY_SCREEN_MODE, screenMode.name)
         state.putLong(KEY_MEASURED_BYTES, measuredBytes)
         state.putInt(KEY_MEASURED_QUALITY, measuredQuality)
         if (includeLocks) state.putString(KEY_CAPTURE_LOCKS, captureLocks?.encode())
@@ -237,7 +281,8 @@ class SetupPanel(
             state.getIntArray(KEY_CHOICES)?.let { saved ->
                 choices().zip(saved.toList()).forEach { (choice, index) -> choice.select(index) }
             }
-            blackoutSwitch.isChecked = state.getBoolean(KEY_BLACKOUT)
+            val mode = ScreenMode.restore(state.getString(KEY_SCREEN_MODE), state.getBoolean(KEY_BLACKOUT, true))
+            screenGroup.check(screenChoices.getValue(mode).id)
             measuredBytes = state.getLong(KEY_MEASURED_BYTES)
             measuredQuality = state.getInt(KEY_MEASURED_QUALITY)
             captureLocks = CaptureLocks.decode(state.getString(KEY_CAPTURE_LOCKS))
@@ -285,7 +330,7 @@ class SetupPanel(
             captureLocks = captureLocks,
             minBatteryPercent = form.minBatteryPercent ?: return null,
             minFreeSpaceBytes = form.minFreeSpaceBytes ?: return null,
-            blackoutModeEnabled = blackoutSwitch.isChecked,
+            screenMode = screenMode,
             status = SessionStatus.WAITING,
             nextCaptureTimeMillis = start,
             capturedCount = 0,
@@ -298,7 +343,7 @@ class SetupPanel(
     fun summary(): String {
         val estimate = listOf(photosText.text, sizeText.text).filter { it.isNotEmpty() }.joinToString(" ")
         return (listOf(startRow, intervalRow, endRow).map { it.sentence } + estimate + noteText.text.toString() +
-            listOfNotNull(lockSummary()))
+            listOfNotNull(screenTitle(screenMode), lockSummary()))
             .joinToString("\n")
     }
 
@@ -377,6 +422,8 @@ class SetupPanel(
         val estimate = if (isMeasured()) string(R.string.test_shot_measured, Formats.bytes(measuredBytes)) else null
         val detail = listOfNotNull(lockSummary(), estimate).joinToString("\n")
         testShotRow.show(string(R.string.button_test_shot), detail.ifEmpty { string(R.string.test_shot_note) })
+        screenRow.show(string(R.string.screen_power), screenTitle(screenMode))
+        shortScreenNote.showIf(form.intervalMillis?.let(CaptureInterval::isShort) == true)
         refreshDevice(form, free, bytes)
     }
 
@@ -470,13 +517,18 @@ class SetupPanel(
     private fun refreshDevice(form: SessionForm, free: Long, bytes: Long) {
         val battery = BatteryUtils.batteryPercent(activity)
         val interval = form.intervalMillis
-        // Doze lets an idle app wake up only about once every nine minutes.
-        val mayDoze = !blackoutSwitch.isChecked && interval != null && interval < DOZE_SAFE_INTERVAL_MILLIS
+        val timing = screenMode == ScreenMode.TIMING && interval != null && !CaptureInterval.isShort(interval)
+        val powerWarning = when {
+            timing && !scheduler.canUseExactAlarm() -> R.string.check_exact_unavailable
+            !OptionsPanel.isPowerExempt(activity) -> R.string.check_power_limited
+            screenMode == ScreenMode.BATTERY && interval != null && interval < DOZE_SAFE_INTERVAL_MILLIS ->
+                R.string.check_screen_off
+            else -> null
+        }
         val problems = listOfNotNull(
             string(R.string.check_not_charging, battery).takeIf { !BatteryUtils.isCharging(activity) },
             string(R.string.check_storage_low, Formats.bytes(free)).takeIf { !hasRoom(form, free, bytes) },
-            string(R.string.check_power_limited).takeIf { !OptionsPanel.isPowerExempt(activity) },
-            string(R.string.check_screen_off).takeIf { mayDoze }
+            powerWarning?.let { string(it) }
         )
         if (problems.isEmpty()) {
             deviceRow.show(
@@ -580,6 +632,7 @@ class SetupPanel(
         private const val KEY_CHOICES = "form_choices"
         private const val KEY_EDITOR = "form_editor"
         private const val KEY_BLACKOUT = "form_blackout"
+        private const val KEY_SCREEN_MODE = "form_screen_mode"
         private const val KEY_MEASURED_BYTES = "measured_bytes"
         private const val KEY_MEASURED_QUALITY = "measured_quality"
         private const val KEY_CAPTURE_LOCKS = "form_capture_locks"

@@ -1,5 +1,14 @@
 package com.example.longintervalcamera.data
 
+enum class ScreenMode {
+    DIM, TIMING, BATTERY;
+
+    companion object {
+        fun restore(name: String?, blackout: Boolean): ScreenMode =
+            entries.firstOrNull { it.name == name } ?: if (blackout) DIM else BATTERY
+    }
+}
+
 data class SessionConfig(
     val sessionId: String,
     val startTimeMillis: Long,
@@ -9,7 +18,7 @@ data class SessionConfig(
     val jpegQuality: Int,
     val minBatteryPercent: Int,
     val minFreeSpaceBytes: Long,
-    val blackoutModeEnabled: Boolean,
+    val screenMode: ScreenMode,
     val status: SessionStatus,
     val nextCaptureTimeMillis: Long?,
     val capturedCount: Int,
@@ -24,6 +33,7 @@ data class SessionConfig(
     val pendingFinalShot: Boolean = false,
     val captureLocks: CaptureLocks? = null
 ) {
+    val blackoutModeEnabled: Boolean get() = screenMode == ScreenMode.DIM
     val targetReached: Boolean get() = endCondition.reached(capturedCount)
     val lastShot: Boolean get() = endCondition is EndCondition.Count && capturedCount == endCondition.photos - 1
 

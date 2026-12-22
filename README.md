@@ -61,9 +61,21 @@ Select `Exposure`, `Focus`, or `White balance` in any combination. The session u
 
 A setting is unavailable if the camera cannot report or reapply its value. Image processing can still affect how the photos look.
 
+### Screen and power
+
+Tap `Screen & power` before starting. The app remembers your choice for the next session.
+
+| Mode | How it works |
+| --- | --- |
+| Keep screen dim (default) | Keeps a dim black screen on to help stabilize timing. Pressing the power button turns the display off and can delay shots. |
+| Reduce delays when screen is off | Lets the display turn off normally. At intervals of 1 minute or more, the app uses exact alarms when available to wake up for each shot. This may use more battery. |
+| Prioritize battery life | Lets the display turn off normally. Android can group wakeups to save power, so shots may be late. |
+
+Below 1 minute, all modes keep the camera active between shots. Only the display behavior changes. If you previously turned off `Black screen during capture`, the app keeps that behavior with `Prioritize battery life`.
+
 ### During and after capture
 
-`Black screen during capture` is on by default. Press and hold the dark screen for 1.5 seconds and confirm to see progress. Capture continues. Tap `Show black screen` to dim the display again.
+Tap the black screen to check progress. Press and hold for 1.5 seconds and confirm to close it. Capture continues. In any mode, tap `Show black screen` to dim the display without changing the selected mode.
 
 The capture screen shows the latest photo, the countdown to the next shot, the number saved, and any failures. You can pause or resume from this screen or the notification. To finish early, tap `End` and confirm with `Stop`.
 
@@ -102,7 +114,7 @@ Use blackout mode to keep the screen on at low brightness. Timing may vary when 
 
 For intervals of a minute or more, the app uses its own timer while the screen is on, including in black screen mode. It opens the camera up to 6 seconds before each scheduled shot and releases it after saving. The camera indicator may appear during preparation. The app waits until the scheduled time to request the photo. If you start immediately, camera setup begins when you tap `Start`.
 
-When the screen switches off completely, the app also sets an Android alarm to wake it for preparation. Android can delay that alarm. For more consistent timing, keep `Black screen during capture` on. Camera startup or saving can still take longer than expected.
+When the display turns off, the app sets one wakeup alarm for the start of preparation. It keeps the CPU awake from preparation through saving and lets it sleep between shots. If exact alarms are unavailable, the app uses a flexible alarm. Check the battery optimization setting if the app shows a warning. Android can limit even exact alarms in deep sleep. Camera startup or saving can also delay shots.
 
 Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for the remaining automatic settings to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
 

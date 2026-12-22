@@ -11,7 +11,7 @@ class EndConditionTest {
     private fun session(end: EndCondition, interval: Long = 1_000L) = SessionConfig(
         sessionId = "example", startTimeMillis = 100_000, endCondition = end,
         intervalMillis = interval, saveDirectory = "example", jpegQuality = 90,
-        minBatteryPercent = 10, minFreeSpaceBytes = 0, blackoutModeEnabled = false,
+        minBatteryPercent = 10, minFreeSpaceBytes = 0, screenMode = ScreenMode.BATTERY,
         status = SessionStatus.RUNNING, nextCaptureTimeMillis = 100_000,
         capturedCount = 0, lastCaptureTimeMillis = null, lastResult = null
     )

@@ -112,7 +112,8 @@
     <string name="start_later">日時を指定</string>
     <string name="check_not_charging">充電していません（%1$d%%）。長時間の撮影では充電してください。</string>
     <string name="check_storage_low">空き容量 %1$s。途中で不足する可能性があります。</string>
-    <string name="check_screen_off">画面が消えると撮影が遅れることがあります。短い間隔では画面暗転モードをおすすめします。</string>
+    <string name="check_screen_off">消灯すると撮影が遅れることがあります。間隔を安定させるには、黒画面で点灯を維持してください。</string>
+    <string name="check_exact_unavailable">正確なアラームを使えないため、消灯中は撮影が遅れることがあります。タップしてバッテリー最適化の設定を確認してください。</string>
     <string name="check_power_ok">バッテリー最適化の対象外です</string>
     <string name="check_power_limited">バッテリー最適化により、撮影が遅れたり止まったりすることがあります。</string>
     <string name="folder_auto_hint">自動（開始日時）</string>
@@ -158,8 +159,14 @@
     <string name="label_save_folder_name">フォルダ名</string>
     <string name="label_min_battery_percent">電池残量の下限（%）</string>
     <string name="label_min_free_space_gb">空き容量の下限（GB）</string>
-    <string name="label_blackout_mode">撮影中は画面を暗くする</string>
-    <string name="blackout_note">長押しで元に戻ります</string>
+    <string name="screen_power">画面と電力</string>
+    <string name="screen_dim">黒画面で点灯を維持</string>
+    <string name="screen_dim_note">画面を暗くして撮影間隔を安定させます。長押しで元に戻ります。電源ボタンで消灯すると撮影が遅れることがあります。</string>
+    <string name="screen_timing">消灯時の遅れを抑える</string>
+    <string name="screen_timing_note">端末の設定に従って消灯し、使える場合は正確なアラームで撮影の遅れを抑えます。電池消費が増えることがあります。</string>
+    <string name="screen_battery">電池の持ちを優先</string>
+    <string name="screen_battery_note">端末の設定に従って消灯します。節電のため撮影が遅れることがあります。</string>
+    <string name="screen_short_note">1分未満の間隔では、どのモードでも撮影の合間はカメラを起動したままにします。画面の動作だけが変わります。</string>
     <string name="label_next_capture">次の撮影</string>
     <string name="button_blackout_display">画面を暗くする</string>
     <string name="button_show_log">ログ</string>
@@ -302,6 +309,6 @@
         <item quantity="other">%1$,d枚</item>
     </plurals>
     <string name="start_session_message">撮影中は通知が表示されます。端末の省電力設定により、撮影が遅れることがあります。</string>
-    <string name="short_interval_notice">%1$s\n\n撮影を安定させるには、撮影中は画面を暗くする設定をオンにしてください。</string>
+    <string name="short_interval_notice">%1$s\n\n1分未満の間隔では、どのモードでも撮影の合間はカメラを起動したままにします。</string>
     <string name="count_delay_note">保存に失敗したり、撮影を見送ったりすると、そのぶん終わりが遅れます。</string>
 </resources>

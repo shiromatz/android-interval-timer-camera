@@ -15,6 +15,7 @@ import com.example.longintervalcamera.camera.CameraCaptureOutcome
 import com.example.longintervalcamera.camera.CameraCaptureManager
 import com.example.longintervalcamera.data.CaptureResult
 import com.example.longintervalcamera.data.EndCondition
+import com.example.longintervalcamera.data.ScreenMode
 import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
@@ -102,6 +103,8 @@ class CaptureForegroundService : Service() {
                 if (current.status == SessionStatus.WAITING && current.nextCaptureTimeMillis == scheduled) {
                     if (captureJob?.isActive == true) clockChanged.trySend(Unit)
                     else queueCapture(current, slotAt(scheduled))
+                } else {
+                    CaptureAlarmReceiver.releaseHandoff()
                 }
             }
             // A stop that is already waiting for the last photo must not turn into a pause.
@@ -118,6 +121,7 @@ class CaptureForegroundService : Service() {
     override fun onDestroy() {
         unregisterReceiver(clockReceiver)
         serviceScope.cancel()
+        CaptureAlarmReceiver.releaseHandoff()
         cameraCaptureManager.shutdown()
         super.onDestroy()
     }
@@ -166,6 +170,7 @@ class CaptureForegroundService : Service() {
 
     private fun cancelPending() {
         scheduler.cancel()
+        CaptureAlarmReceiver.releaseHandoff()
         captureJob?.cancel()
         captureJob = null
         cameraCaptureManager.release()
@@ -238,18 +243,22 @@ class CaptureForegroundService : Service() {
         return Slot(wallTime, SystemClock.elapsedRealtime() + remaining)
     }
 
-    private suspend fun awaitLongInterval(wallTime: Long) {
+    private suspend fun awaitLongInterval(wallTime: Long, preferExact: Boolean) {
         val power = getSystemService(PowerManager::class.java)
         var alarmArmed = false
         while (true) {
             val remaining = wallTime - TimeUtils.nowMillis() - PREPARE_MILLIS
             if (remaining <= 0L) break
-            // The coroutine timer can stall in deep sleep. The alarm wakes the same wait.
-            val needAlarm = !power.isInteractive
-            if (needAlarm != alarmArmed) {
-                if (needAlarm) scheduler.schedule(wallTime, PREPARE_MILLIS) else scheduler.cancel()
-                alarmArmed = needAlarm
+            // A clock change may have moved the deadline back after a one-shot alarm fired.
+            // Replacing the same PendingIntent keeps at most one wakeup for this slot.
+            if (!power.isInteractive) {
+                scheduler.schedule(wallTime, PREPARE_MILLIS, preferExact)
+                alarmArmed = true
+            } else if (alarmArmed) {
+                scheduler.cancel()
+                alarmArmed = false
             }
+            CaptureAlarmReceiver.releaseHandoff()
             withTimeoutOrNull(remaining) { clockChanged.receive() }
         }
         if (alarmArmed) scheduler.cancel()
@@ -266,9 +275,10 @@ class CaptureForegroundService : Service() {
                 slot = slotAt(target.wallTime)
             }
             while (true) {
-                if (!short) awaitLongInterval(slot.wallTime)
+                if (!short) awaitLongInterval(slot.wallTime, config.screenMode == ScreenMode.TIMING)
                 val wakeLock = acquireCaptureWakeLock()
                 try {
+                    CaptureAlarmReceiver.releaseHandoff()
                     if (short) {
                         val lead = if (cameraCaptureManager.isBound) 0L else PREPARE_MILLIS
                         delay(slot.elapsedTime - SystemClock.elapsedRealtime() - lead)
