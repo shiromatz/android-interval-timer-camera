@@ -45,7 +45,7 @@ adb install -r LongIntervalCamera-release.apk
 
 1. Tap `Test shot` to check the framing. Select any [settings to lock](#locking-settings-from-a-test-shot) and tap `Done`. The app discards the photo but uses its size to estimate storage as long as the JPEG quality stays the same.
 2. Tap a highlighted value in the sentence at the top to change the start, interval, or [end condition](#choosing-when-to-stop). Enter a number (including full-width digits) or choose a preset, then tap `Done`. Dates and times also have calendar and clock pickers.
-3. Choose a [screen and power mode](#screen-and-power). Check the estimated photo count, storage, and end time. Resolve any device warnings. If you see `Check the settings`, correct the indicated value to enable `Start capture`.
+3. Choose a [screen and power mode](#screen-and-power). Check the estimated photo count, storage, and end time. Review [Device status](#device-status) for any warnings. If you see `Check the settings`, correct the indicated value to enable `Start capture`.
 4. To change the folder name, JPEG quality, battery and free space limits, or theme, tap the sliders at the top right to open `Advanced settings`.
 5. Tap `Start capture`, review the schedule, and tap `Start`. With the defaults, the first photo is due immediately and the 31st at 30 minutes.
 
@@ -76,6 +76,14 @@ Tap `Screen & power` before starting. The app remembers your choice for the next
 | Prioritize battery life | Lets the display turn off normally. Android can group wakeups to save power, so shots may be late. |
 
 Below 1 minute, all modes keep the camera active between shots. Only the display behavior changes. If you previously turned off `Black screen during capture`, the app keeps that behavior with `Prioritize battery life`.
+
+### Device status
+
+In the development build, `Device status` shows the battery level, whether the device is plugged in, and free space. This section is read-only. You can shoot on battery power. Plug in your device for long sessions.
+
+If the battery falls below your limit, the app skips shots until the battery recovers. Check the storage estimate against the space available after reserving the minimum free space set in `Advanced settings`.
+
+If Android is optimizing battery use for the app, a separate `Open power settings` button appears below the warning. You can also open power settings at any time from `Advanced settings`.
 
 ### During and after capture
 
@@ -118,7 +126,7 @@ Use blackout mode to keep the screen on at low brightness. Timing may vary when 
 
 For intervals of a minute or more, the app uses its own timer while the screen is on, including in black screen mode. It opens the camera up to 6 seconds before each scheduled shot and releases it after saving. The camera indicator may appear during preparation. The app waits until the scheduled time to request the photo. If you start immediately, camera setup begins when you tap `Start`.
 
-When the display turns off, the app sets one wakeup alarm for the start of preparation. It keeps the CPU awake from preparation through saving and lets it sleep between shots. If exact alarms are unavailable, the app uses a flexible alarm. Check the battery optimization setting if the app shows a warning. Android can limit even exact alarms in deep sleep. Camera startup or saving can also delay shots.
+When the display turns off, the app sets one wakeup alarm for the start of preparation. It keeps the CPU awake from preparation through saving and lets it sleep between shots. If exact alarms are unavailable, the app uses a flexible alarm. Android can limit even exact alarms in deep sleep. Camera startup or saving can also delay shots.
 
 Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for the remaining automatic settings to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
 

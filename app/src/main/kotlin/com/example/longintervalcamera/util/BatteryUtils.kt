@@ -11,11 +11,13 @@ object BatteryUtils {
         return (batteryStatus?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
     }
 
-    fun batteryPercent(context: Context): Int {
+    fun batteryPercent(context: Context): Int = batteryPercentOrNull(context) ?: 100
+
+    fun batteryPercentOrNull(context: Context): Int? {
         val batteryStatus = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        if (level < 0 || scale <= 0) return 100
+        if (level < 0 || scale <= 0) return null
         return ((level / scale.toFloat()) * 100).toInt()
     }
 }

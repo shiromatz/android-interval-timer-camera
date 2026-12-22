@@ -17,6 +17,7 @@ import android.widget.ScrollView
 import androidx.core.graphics.Insets
 import androidx.core.text.buildSpannedString
 import androidx.core.text.inSpans
+import androidx.core.view.ViewCompat
 import com.example.longintervalcamera.R
 import com.example.longintervalcamera.data.CaptureLocks
 import com.example.longintervalcamera.data.EndCondition
@@ -81,7 +82,21 @@ class SetupPanel(
     private val screenMode: ScreenMode
         get() = screenChoices.entries.firstOrNull { it.value.isChecked }?.key ?: ScreenMode.DIM
     private val shortScreenNote = activity.text(string(R.string.screen_short_note), 13f, R.color.text_secondary)
-    private val deviceRow = ListRow(activity, R.drawable.ic_check, { OptionsPanel.openPowerSettings(activity) })
+    private val deviceRow = ListRow(activity, R.drawable.ic_info, null).apply {
+        ViewCompat.setScreenReaderFocusable(this, true)
+    }
+    private val powerSettings = activity.baseButton(string(R.string.button_open_power_settings)) {
+        OptionsPanel.openPowerSettings(activity)
+    }.apply {
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        setPaddingRelative(activity.dp(38), paddingTop, 0, paddingBottom)
+        setTextColor(activity.getColor(R.color.link))
+        background = activity.pressable(null, 12)
+        val chevron = activity.getDrawable(R.drawable.ic_chevron)?.mutate()
+        chevron?.setTint(activity.getColor(R.color.link))
+        setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, chevron, null)
+        visibility = View.GONE
+    }
     private val previousRow = ListRow(activity, R.drawable.ic_photos, onShowImages)
 
     private val units = strings(R.array.time_units)
@@ -123,7 +138,7 @@ class SetupPanel(
     private val countControls = group(countStepper, countChips)
     private val manualNote = activity.text(string(R.string.manual_notice), 15f, R.color.text_secondary)
 
-    private val home = group(testShotRow, screenRow, deviceRow, previousRow, gap = 0)
+    private val home = group(testShotRow, screenRow, deviceRow, powerSettings, previousRow, gap = 0)
     private val editors = mapOf(
         Editor.START to section(R.string.label_start, startMode, startFields),
         Editor.INTERVAL to section(R.string.label_capture_interval, intervalStepper, intervalUnits, intervalChips),
@@ -515,31 +530,45 @@ class SetupPanel(
     }
 
     private fun refreshDevice(form: SessionForm, free: Long, bytes: Long) {
-        val battery = BatteryUtils.batteryPercent(activity)
+        val battery = BatteryUtils.batteryPercentOrNull(activity)
+        val pluggedIn = BatteryUtils.isCharging(activity)
+        val minimum = form.minBatteryPercent ?: 0
+        val reserve = form.minFreeSpaceBytes ?: 0L
+        val powerLimited = !OptionsPanel.isPowerExempt(activity)
         val interval = form.intervalMillis
-        val timing = screenMode == ScreenMode.TIMING && interval != null && !CaptureInterval.isShort(interval)
-        val powerWarning = when {
-            timing && !scheduler.canUseExactAlarm() -> R.string.check_exact_unavailable
-            !OptionsPanel.isPowerExempt(activity) -> R.string.check_power_limited
-            screenMode == ScreenMode.BATTERY && interval != null && interval < DOZE_SAFE_INTERVAL_MILLIS ->
-                R.string.check_screen_off
-            else -> null
+        val exactUnavailable = screenMode == ScreenMode.TIMING && interval != null &&
+            !CaptureInterval.isShort(interval) && !scheduler.canUseExactAlarm()
+        val delayTip = screenMode == ScreenMode.BATTERY && interval != null && interval < DOZE_SAFE_INTERVAL_MILLIS
+
+        val lowBattery = battery != null && battery < minimum
+        val lowStorage = !hasRoom(form, free, bytes)
+        val warning = lowBattery || lowStorage || exactUnavailable || powerLimited
+        val details = buildList {
+            val level = battery?.let { string(R.string.device_battery, it) } ?: string(R.string.device_battery_unknown)
+            add(string(if (pluggedIn) R.string.device_plugged else R.string.device_unplugged, level, Formats.bytes(free)))
+            if (lowBattery) {
+                add(string(if (pluggedIn) R.string.check_battery_low else R.string.check_plug_in, minimum))
+            }
+            if (free < reserve) {
+                add(string(R.string.check_storage_minimum, Formats.bytes(reserve)))
+            } else if (lowStorage) {
+                add(string(R.string.check_storage_low, Formats.bytes(bytes), Formats.bytes(free - reserve)))
+            }
+            if (delayTip) add(string(R.string.check_screen_off))
+            when {
+                exactUnavailable && powerLimited -> add(string(R.string.check_exact_power))
+                exactUnavailable -> add(string(R.string.check_exact_unavailable))
+                powerLimited -> add(string(R.string.check_power_limited))
+            }
+            if (!pluggedIn && !warning && !delayTip) add(string(R.string.check_not_charging))
         }
-        val problems = listOfNotNull(
-            string(R.string.check_not_charging, battery).takeIf { !BatteryUtils.isCharging(activity) },
-            string(R.string.check_storage_low, Formats.bytes(free)).takeIf { !hasRoom(form, free, bytes) },
-            powerWarning?.let { string(it) }
-        )
-        if (problems.isEmpty()) {
-            deviceRow.show(
-                string(R.string.device_ready), string(R.string.device_ready_detail, battery, Formats.bytes(free)),
-                R.drawable.ic_check, R.color.link
-            )
-        } else {
-            deviceRow.show(
-                string(R.string.device_check), problems.joinToString("\n"), R.drawable.ic_warning, R.color.warning
-            )
+        val (icon, color) = when {
+            warning -> R.drawable.ic_warning to R.color.warning
+            !pluggedIn || delayTip || battery == null -> R.drawable.ic_info to R.color.text_secondary
+            else -> R.drawable.ic_check to R.color.link
         }
+        deviceRow.show(string(R.string.device_status), details.joinToString("\n"), icon, color)
+        powerSettings.showIf(powerLimited)
     }
 
     private fun message(error: FormError): String {
