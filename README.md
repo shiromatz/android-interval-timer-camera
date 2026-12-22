@@ -14,7 +14,7 @@ Watch a flower open over an hour or follow a garden through the seasons. LongInt
 | :---: | :---: | :---: |
 | ![Start now and take a photo every minute for 30 minutes, with 31 photos expected](docs/screenshots/en/setup.png) | ![Latest flower photo, countdown to the next shot and 15 of 30 photos saved](docs/screenshots/en/capture.png) | ![Grid of 15 flower photos, newest first](docs/screenshots/en/photos.png) |
 
-*LongIntervalCamera v1.4.1 on an Android 15 emulator. The [flower images](#license) and times are examples.*
+*The setup screen shows v1.5.0. The capture and photo screens show v1.4.1. All three were taken on an Android 15 emulator. The [flower images](#license) and times are examples.*
 
 ## Try It Quickly
 
@@ -45,7 +45,7 @@ adb install -r LongIntervalCamera-release.apk
 
 1. Tap `Test shot` to check the framing. Select any [settings to lock](#locking-settings-from-a-test-shot) and tap `Done`. The app discards the photo but uses its size to estimate storage as long as the JPEG quality stays the same.
 2. Tap a highlighted value in the sentence at the top to change the start, interval, or [end condition](#choosing-when-to-stop). Enter a number (including full-width digits) or choose a preset, then tap `Done`. Dates and times also have calendar and clock pickers.
-3. Check the estimated photo count, storage, and end time. Resolve any device warnings. If you see `Check the settings`, correct the indicated value to enable `Start capture`.
+3. Choose a [screen and power mode](#screen-and-power). Check the estimated photo count, storage, and end time. Resolve any device warnings. If you see `Check the settings`, correct the indicated value to enable `Start capture`.
 4. To change the folder name, JPEG quality, battery and free space limits, or theme, tap the sliders at the top right to open `Advanced settings`.
 5. Tap `Start capture`, review the schedule, and tap `Start`. With the defaults, the first photo is due immediately and the 31st at 30 minutes.
 
@@ -57,6 +57,8 @@ adb install -r LongIntervalCamera-release.apk
 
 Select `Exposure`, `Focus`, or `White balance` in any combination. The session uses the selected values from the displayed photo from the first shot onward, even after a pause or when the camera reopens. Unchecked settings stay automatic. For a sunrise, for example, you can lock focus and white balance and let exposure follow the changing light.
 
+<img src="docs/screenshots/en/test-shot.png" width="420" alt="Test shot controls on a Pixel 9 with focus and white balance locked and exposure left on automatic">
+
 `Retake` takes a new automatic photo and clears the checkboxes. Tap `Done` to replace your choices, or go back to keep the previous ones. To clear all locks, take another test shot and tap `Done` with nothing checked. Review the locks on the setup screen or before confirming the start. A new session starts with no locks.
 
 A setting is unavailable if the camera cannot report or reapply its value. Image processing can still affect how the photos look.
@@ -64,6 +66,8 @@ A setting is unavailable if the camera cannot report or reapply its value. Image
 ### Screen and power
 
 Tap `Screen & power` before starting. The app remembers your choice for the next session.
+
+<img src="docs/screenshots/en/screen-power.png" width="300" alt="Screen and power settings showing the three modes and when to use them">
 
 | Mode | How it works |
 | --- | --- |

@@ -1,6 +1,6 @@
 # LongIntervalCamera 仕様書
 
-対象は [v1.4.1](https://github.com/shiromatz/android-interval-timer-camera/releases/tag/v1.4.1) です。操作手順と画面例は [日本語版README](../README.ja.md#使い方) と [English README](../README.md#usage) に掲載しています。
+対象は [v1.5.0](https://github.com/shiromatz/android-interval-timer-camera/releases/tag/v1.5.0) です。操作手順と画面例は [日本語版README](../README.ja.md#使い方) と [English README](../README.md#usage) に掲載しています。
 
 ## 1. 目的
 
