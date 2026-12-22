@@ -14,7 +14,7 @@ Watch a flower open over an hour or follow a garden through the seasons. LongInt
 | :---: | :---: | :---: |
 | ![Start now and take a photo every minute for 30 minutes, with 31 photos expected](docs/screenshots/en/setup.png) | ![Latest flower photo, countdown to the next shot and 15 of 30 photos saved](docs/screenshots/en/capture.png) | ![Grid of 15 flower photos, newest first](docs/screenshots/en/photos.png) |
 
-*The setup screen shows v1.5.0. The capture and photo screens show v1.4.1. All three were taken on an Android 15 emulator. The [flower images](#license) and times are examples.*
+*The setup screen shows v1.5.1. The capture and photo screens show v1.4.1. All three were taken on an Android 15 emulator. The [flower images](#license) and times are examples.*
 
 ## Try It Quickly
 
@@ -79,7 +79,7 @@ Below 1 minute, all modes keep the camera active between shots. Only the display
 
 ### Device status
 
-In the development build, `Device status` shows the battery level, whether the device is plugged in, and free space. This section is read-only. You can shoot on battery power. Plug in your device for long sessions.
+`Device status` shows the battery level, whether the device is plugged in, and free space. This section is read-only. You can shoot on battery power. Plug in your device for long sessions.
 
 If the battery falls below your limit, the app skips shots until the battery recovers. Check the storage estimate against the space available after reserving the minimum free space set in `Advanced settings`.
 
