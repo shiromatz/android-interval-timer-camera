@@ -21,7 +21,8 @@ data class SessionConfig(
     val missedCount: Int = 0,
     val consecutiveFailures: Int = 0,
     val failuresSince: Long? = null,
-    val pendingFinalShot: Boolean = false
+    val pendingFinalShot: Boolean = false,
+    val captureLocks: CaptureLocks? = null
 ) {
     val targetReached: Boolean get() = endCondition.reached(capturedCount)
     val lastShot: Boolean get() = endCondition is EndCondition.Count && capturedCount == endCondition.photos - 1

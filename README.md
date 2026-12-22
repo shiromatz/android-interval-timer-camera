@@ -31,7 +31,7 @@ adb install -r LongIntervalCamera-release.apk
 ## Features
 
 - Start now or schedule a start. Stop after a duration, at a specific time, after saving a set number of photos, or manually.
-- Check framing and file size with a test shot. Set the folder name, JPEG quality, and battery and storage limits.
+- Check framing and file size with a test shot. Lock exposure, focus, and white balance independently. Set the folder name, JPEG quality, and battery and storage limits.
 - Follow progress from the ongoing notification. Pause, resume, or use the black screen to keep the display dim.
 - Review, share, and delete photos by session. Filter the log to see failed or skipped captures and share the CSV.
 - Choose a light or dark theme, or follow the device setting. The app uses Japanese on devices set to Japanese and English otherwise.
@@ -43,7 +43,7 @@ adb install -r LongIntervalCamera-release.apk
 
 ## Usage
 
-1. Tap `Test shot` to check the framing. The app discards the photo but uses its size to estimate storage as long as the JPEG quality stays the same.
+1. Tap `Test shot` to check the framing. Select any [settings to lock](#locking-settings-from-a-test-shot) and tap `Done`. The app discards the photo but uses its size to estimate storage as long as the JPEG quality stays the same.
 2. Tap a highlighted value in the sentence at the top to change the start, interval, or [end condition](#choosing-when-to-stop). Enter a number (including full-width digits) or choose a preset, then tap `Done`. Dates and times also have calendar and clock pickers.
 3. Check the estimated photo count, storage, and end time. Resolve any device warnings. If you see `Check the settings`, correct the indicated value to enable `Start capture`.
 4. To change the folder name, JPEG quality, battery and free space limits, or theme, tap the sliders at the top right to open `Advanced settings`.
@@ -52,6 +52,14 @@ adb install -r LongIntervalCamera-release.apk
 | Capture interval | When to end | Advanced settings |
 | :---: | :---: | :---: |
 | ![Setting a 10-second interval with the number field, stepper or presets](docs/screenshots/en/interval.png) | ![Photos selected with a target of 300 saved photos and an estimate of 600 MB](docs/screenshots/en/end-condition.png) | ![Folder name, JPEG quality, low battery and free space limits, and theme](docs/screenshots/en/settings.png) |
+
+### Locking settings from a test shot
+
+Select `Exposure`, `Focus`, or `White balance` in any combination. The session uses the selected values from the displayed photo from the first shot onward, even after a pause or when the camera reopens. Unchecked settings stay automatic. For a sunrise, for example, you can lock focus and white balance and let exposure follow the changing light.
+
+`Retake` takes a new automatic photo and clears the checkboxes. Tap `Done` to replace your choices, or go back to keep the previous ones. To clear all locks, take another test shot and tap `Done` with nothing checked. Review the locks on the setup screen or before confirming the start. A new session starts with no locks.
+
+A setting is unavailable if the camera cannot report or reapply its value. Image processing can still affect how the photos look.
 
 ### During and after capture
 
@@ -92,7 +100,7 @@ Use blackout mode to keep the screen on at low brightness. Timing may vary when 
 
 ### Camera warm-up
 
-Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for auto exposure, autofocus, and auto white balance to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
+Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for the remaining automatic settings to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
 
 ## Storage
 

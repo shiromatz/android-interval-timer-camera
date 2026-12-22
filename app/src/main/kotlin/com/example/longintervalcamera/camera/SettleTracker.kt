@@ -26,10 +26,14 @@ internal class SettleTracker(private val requiredFrames: Int = 5) {
 
     /** Missing states are optional. Still allow several frames for initial metering. */
     @Synchronized
-    fun onFrame(aeMode: Int?, aeState: Int?, afMode: Int?, afState: Int?, awbMode: Int?, awbState: Int?) {
+    fun onFrame(
+        aeMode: Int?, aeState: Int?, afMode: Int?, afState: Int?, awbMode: Int?, awbState: Int?,
+        lensMoving: Boolean = false
+    ) {
         if (isFinished) return
         receivedFrame = true
-        val settled = (aeMode == CameraMetadata.CONTROL_AE_MODE_OFF || exposureSettled(aeState)) &&
+        val settled = !lensMoving &&
+            (aeMode == CameraMetadata.CONTROL_AE_MODE_OFF || exposureSettled(aeState)) &&
             focusSettled(afMode, afState) &&
             (awbMode != null && awbMode != CameraMetadata.CONTROL_AWB_MODE_AUTO || whiteBalanceSettled(awbState))
         settledFrames = if (settled) settledFrames + 1 else 0

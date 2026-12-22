@@ -138,6 +138,8 @@ v1.4.1ではステータスバーの背景をスクロール領域の外に置�
 ### 7.2 試し撮り
 
 - セッションと同じカメラ処理とJPEG品質で1枚撮影し、画面に表示する
+- 表示中の写真から露出・ピント・ホワイトバランスを個別に選び、完了で今回のセッションに反映する。選ばなかった項目は自動調整とする。準備画面と開始前の確認画面に固定項目を表示する
+- 撮り直しは自動設定で行い、チェックを外す。戻る操作や撮影失敗時は確定済みの選択を変更しない。端末が手動設定に対応していない項目や静止画の撮影結果から値が得られない項目は選べない
 - 画像は保存しない。表示後に一時ファイルを削除する
 - 同じJPEG品質の間は、そのファイルサイズを必要容量の計算に使う
 - 撮影中のセッションがある間は使えない
@@ -187,7 +189,8 @@ v1.4.1ではステータスバーの背景をスクロール領域の外に置�
 
 [CameraCaptureManager](../app/src/main/kotlin/com/example/longintervalcamera/camera/CameraCaptureManager.kt) はCameraXの `CameraSelector.DEFAULT_BACK_CAMERA` と `ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY` を使う。JPEG品質の初期値は90。
 
-- 試し撮りを含め、カメラを接続するたびに [SettleTracker](../app/src/main/kotlin/com/example/longintervalcamera/camera/SettleTracker.kt) が自動露出・オートフォーカス・オートホワイトバランスを確認する。端末が報告する項目に調整中のものがない状態が5フレーム続けば撮影に進む。状態を取得できない項目も許容する。
+- [ManualControls](../app/src/main/kotlin/com/example/longintervalcamera/camera/ManualControls.kt) は試し撮りの静止画の撮影結果から、露光時間とISO感度、レンズの合焦位置、ホワイトバランスのゲインと色変換行列を取得する。選んだ項目だけ自動調整を切り、初回と再接続のたびに同じ背面カメラに値を設定する。
+- 試し撮りを含め、カメラを接続するたびに [SettleTracker](../app/src/main/kotlin/com/example/longintervalcamera/camera/SettleTracker.kt) が固定していない項目の自動調整を確認する。端末が報告する項目に調整中のものがない状態が5フレーム続けば撮影に進む。状態を取得できない項目も許容する。
 - 初期化後の待ち時間は最大5秒。安定を確認できずに期限を迎えても撮影を試みる。
 - 1分以上の間隔では1枚ごとに接続し、撮影後に解放する。1分未満では接続を再利用し、接続が続く限り安定待ちを繰り返さない。一時停止・終了時や電池不足による見送り時には解放する。
 
@@ -308,7 +311,7 @@ error_message
 
 ### 13.2 セッション設定と進捗
 
-[SessionConfig](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionConfig.kt) に開始日時、撮影間隔、終了条件、保存先、JPEG品質、電池残量と空き容量の下限、黒画面の設定を保持する。進捗には次回予定、保存枚数、失敗・見送り件数、最終結果、連続失敗の回数や起点、最終画像の処理中を示す `pendingFinalShot` などを含む。
+[SessionConfig](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionConfig.kt) に開始日時、撮影間隔、終了条件、保存先、JPEG品質、撮影条件の固定値、電池残量と空き容量の下限、黒画面の設定を保持する。固定値は一時停止・再開をまたいで維持し、次のセッションには引き継がない。旧版のセッションはすべて自動調整とする。進捗には次回予定、保存枚数、失敗・見送り件数、最終結果、連続失敗の回数や起点、最終画像の処理中を示す `pendingFinalShot` などを含む。
 
 [EndCondition](../app/src/main/kotlin/com/example/longintervalcamera/data/EndCondition.kt) は期間と日時を `Timed`、枚数を `Count`、手動を `Manual` で表す。`Timed` は期間から計算した期限か、直接指定した日時かを区別する。
 

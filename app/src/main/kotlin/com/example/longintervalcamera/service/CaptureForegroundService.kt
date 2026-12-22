@@ -322,6 +322,7 @@ class CaptureForegroundService : Service() {
                     storageManager.imageTarget(runningConfig, actualTime)
                 },
                 jpegQuality = runningConfig.jpegQuality,
+                locks = runningConfig.captureLocks,
                 keepBound = short,
                 onRequested = {
                     // Only the final request needs a durable marker between request and accounting.

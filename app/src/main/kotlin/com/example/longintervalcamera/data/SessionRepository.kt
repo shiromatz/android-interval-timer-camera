@@ -20,6 +20,7 @@ class SessionRepository(context: Context) {
             intervalMillis = prefs.getLong(KEY_INTERVAL, 0L),
             saveDirectory = prefs.getString(KEY_SAVE_DIRECTORY, "") ?: "",
             jpegQuality = prefs.getInt(KEY_JPEG_QUALITY, 90),
+            captureLocks = CaptureLocks.decode(prefs.getString(KEY_CAPTURE_LOCKS, null)),
             minBatteryPercent = prefs.getInt(KEY_MIN_BATTERY, 10),
             minFreeSpaceBytes = prefs.getLong(KEY_MIN_FREE_SPACE, DEFAULT_MIN_FREE_SPACE_BYTES),
             blackoutModeEnabled = prefs.getBoolean(KEY_BLACKOUT, true),
@@ -53,6 +54,7 @@ class SessionRepository(context: Context) {
             .putLong(KEY_INTERVAL, config.intervalMillis)
             .putString(KEY_SAVE_DIRECTORY, config.saveDirectory)
             .putInt(KEY_JPEG_QUALITY, config.jpegQuality)
+            .putString(KEY_CAPTURE_LOCKS, config.captureLocks?.encode())
             .putInt(KEY_MIN_BATTERY, config.minBatteryPercent)
             .putLong(KEY_MIN_FREE_SPACE, config.minFreeSpaceBytes)
             .putBoolean(KEY_BLACKOUT, config.blackoutModeEnabled)
@@ -105,6 +107,7 @@ class SessionRepository(context: Context) {
         private const val KEY_INTERVAL = "interval"
         private const val KEY_SAVE_DIRECTORY = "save_directory"
         private const val KEY_JPEG_QUALITY = "jpeg_quality"
+        private const val KEY_CAPTURE_LOCKS = "capture_locks"
         private const val KEY_MIN_BATTERY = "min_battery"
         private const val KEY_MIN_FREE_SPACE = "min_free_space"
         private const val KEY_BLACKOUT = "blackout"

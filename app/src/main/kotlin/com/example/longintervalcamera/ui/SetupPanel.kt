@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.core.graphics.Insets
 import com.example.longintervalcamera.R
+import com.example.longintervalcamera.data.CaptureLocks
 import com.example.longintervalcamera.data.EndCondition
 import com.example.longintervalcamera.data.EndMode
 import com.example.longintervalcamera.data.FormError
@@ -51,6 +52,7 @@ class SetupPanel(
     // Size of the last test shot, valid for the JPEG quality it was taken with.
     private var measuredBytes = 0L
     private var measuredQuality = 0
+    private var captureLocks: CaptureLocks? = null
 
     private val startRow = SentenceRow(activity) { toggle(Editor.START) }
     private val intervalRow = SentenceRow(activity) { toggle(Editor.INTERVAL) }
@@ -183,6 +185,7 @@ class SetupPanel(
     /** Fills the form for the next session, keeping the settings of the previous one. */
     fun applyDefaults(previous: SessionConfig?) {
         update {
+            captureLocks = null
             options.applyDefaults(previous)
             val start = TimeUtils.defaultStartMillis()
             val last = previous?.endCondition
@@ -215,7 +218,7 @@ class SetupPanel(
         closeEditor()
     }
 
-    fun save(state: Bundle) {
+    fun save(state: Bundle, includeLocks: Boolean) {
         options.save(state)
         state.putStringArray(KEY_TEXTS, edits().map { it.text.toString() }.toTypedArray())
         state.putIntArray(KEY_CHOICES, choices().map { it.selected }.toIntArray())
@@ -223,6 +226,7 @@ class SetupPanel(
         state.putBoolean(KEY_BLACKOUT, blackoutSwitch.isChecked)
         state.putLong(KEY_MEASURED_BYTES, measuredBytes)
         state.putInt(KEY_MEASURED_QUALITY, measuredQuality)
+        if (includeLocks) state.putString(KEY_CAPTURE_LOCKS, captureLocks?.encode())
     }
 
     fun restore(state: Bundle) {
@@ -236,6 +240,7 @@ class SetupPanel(
             blackoutSwitch.isChecked = state.getBoolean(KEY_BLACKOUT)
             measuredBytes = state.getLong(KEY_MEASURED_BYTES)
             measuredQuality = state.getInt(KEY_MEASURED_QUALITY)
+            captureLocks = CaptureLocks.decode(state.getString(KEY_CAPTURE_LOCKS))
         }
         showEditor(Editor.entries.firstOrNull { it.name == state.getString(KEY_EDITOR) })
     }
@@ -277,6 +282,7 @@ class SetupPanel(
             intervalMillis = form.intervalMillis ?: return null,
             saveDirectory = File(storageManager.baseDirectory(), sessionId).absolutePath,
             jpegQuality = form.quality ?: return null,
+            captureLocks = captureLocks,
             minBatteryPercent = form.minBatteryPercent ?: return null,
             minFreeSpaceBytes = form.minFreeSpaceBytes ?: return null,
             blackoutModeEnabled = blackoutSwitch.isChecked,
@@ -291,8 +297,18 @@ class SetupPanel(
     /** The sentence and the estimate as shown, as plain text. */
     fun summary(): String {
         val estimate = listOf(photosText.text, sizeText.text).filter { it.isNotEmpty() }.joinToString(" ")
-        return (listOf(startRow, intervalRow, endRow).map { it.sentence } + estimate + noteText.text.toString())
+        return (listOf(startRow, intervalRow, endRow).map { it.sentence } + estimate + noteText.text.toString() +
+            listOfNotNull(lockSummary()))
             .joinToString("\n")
+    }
+
+    private fun lockSummary() = captureLocks?.let { locks ->
+        val names = buildList {
+            if (locks.exposure != null) add(string(R.string.lock_exposure))
+            if (locks.focusDistance != null) add(string(R.string.lock_focus))
+            if (locks.whiteBalance != null) add(string(R.string.lock_white_balance))
+        }
+        string(R.string.test_shot_locked, names.joinToString(string(R.string.lock_separator)))
     }
 
     val jpegQuality: Int? get() = form().quality
@@ -300,7 +316,8 @@ class SetupPanel(
     val bytesPerImage: Long
         get() = if (isMeasured()) measuredBytes else DEFAULT_BYTES_PER_IMAGE
 
-    fun onTestShotTaken(bytes: Long) {
+    fun onTestShotTaken(bytes: Long, locks: CaptureLocks? = captureLocks) {
+        captureLocks = locks
         measuredBytes = bytes
         measuredQuality = jpegQuality ?: 0
         refreshSummary()
@@ -357,10 +374,9 @@ class SetupPanel(
                 requireNotNull(form.condition(now)), free, now
             )
         }
-        testShotRow.show(
-            string(R.string.button_test_shot),
-            if (isMeasured()) string(R.string.test_shot_measured, Formats.bytes(measuredBytes)) else string(R.string.test_shot_note)
-        )
+        val estimate = if (isMeasured()) string(R.string.test_shot_measured, Formats.bytes(measuredBytes)) else null
+        val detail = listOfNotNull(lockSummary(), estimate).joinToString("\n")
+        testShotRow.show(string(R.string.button_test_shot), detail.ifEmpty { string(R.string.test_shot_note) })
         refreshDevice(form, free, bytes)
     }
 
@@ -566,5 +582,6 @@ class SetupPanel(
         private const val KEY_BLACKOUT = "form_blackout"
         private const val KEY_MEASURED_BYTES = "measured_bytes"
         private const val KEY_MEASURED_QUALITY = "measured_quality"
+        private const val KEY_CAPTURE_LOCKS = "form_capture_locks"
     }
 }

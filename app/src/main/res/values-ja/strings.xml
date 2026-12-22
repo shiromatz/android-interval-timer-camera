@@ -125,6 +125,13 @@
     <string name="test_shot_size">%1$s。この画像は保存されません。</string>
     <string name="test_shot_retake">撮り直す</string>
     <string name="test_shot_done">完了</string>
+    <string name="test_shot_keep">本撮影で固定する項目</string>
+    <string name="lock_exposure">露出</string>
+    <string name="lock_focus">ピント</string>
+    <string name="lock_white_balance">ホワイトバランス</string>
+    <string name="test_shot_unavailable">%1$s（固定できません）</string>
+    <string name="test_shot_locked">%1$sを固定</string>
+    <string name="lock_separator">・</string>
     <string name="folder_select">選択</string>
     <string name="folder_cancel_selection">選択をやめる</string>
     <string name="folder_select_all">すべて選択</string>
@@ -230,7 +237,7 @@
     <string name="validation_battery">詳細設定の電池残量は0〜100にしてください。</string>
     <string name="validation_free_space">詳細設定の空き容量は0以上にしてください。</string>
     <string name="button_test_shot">試し撮り</string>
-    <string name="test_shot_note">構図と1枚の容量を確認</string>
+    <string name="test_shot_note">構図と容量の確認、撮影条件の固定</string>
     <string name="test_shot_measured">試し撮りの1枚%1$sで容量を計算</string>
     <string name="device_ready">端末の準備ができています</string>
     <string name="device_ready_detail">充電中 %1$d%%、空き %2$s</string>

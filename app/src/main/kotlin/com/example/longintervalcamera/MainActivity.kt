@@ -24,6 +24,7 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import com.example.longintervalcamera.data.CaptureLocks
 import com.example.longintervalcamera.data.CaptureResult
 import com.example.longintervalcamera.data.EndCondition
 import com.example.longintervalcamera.data.SessionConfig
@@ -116,7 +117,8 @@ class MainActivity : android.app.Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        setup.save(outState)
+        // A session may finish while this activity is gone. Its locks belong only to the saved session.
+        setup.save(outState, includeLocks = showingActive != true)
         outState.putInt(KEY_PENDING_ACTION, pendingAction.ordinal)
         outState.putBoolean(KEY_OPTIONS, showingOptions)
     }
@@ -444,8 +446,13 @@ class MainActivity : android.app.Activity() {
     @Deprecated("The platform Activity has no other way to receive a result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_TEST_SHOT || resultCode != RESULT_OK) return
-        setup.onTestShotTaken(data?.getLongExtra(TestShotActivity.EXTRA_BYTES, 0L) ?: 0L)
+        if (requestCode != REQUEST_TEST_SHOT || resultCode != RESULT_OK || data == null) return
+        val bytes = data.getLongExtra(TestShotActivity.EXTRA_BYTES, 0L)
+        if (data.hasExtra(TestShotActivity.EXTRA_LOCKS)) {
+            setup.onTestShotTaken(bytes, CaptureLocks.decode(data.getStringExtra(TestShotActivity.EXTRA_LOCKS)))
+        } else {
+            setup.onTestShotTaken(bytes)
+        }
     }
 
     private fun maybeShowBatteryGuidance() {

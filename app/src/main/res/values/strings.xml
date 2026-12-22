@@ -129,6 +129,13 @@
     <string name="test_shot_size">%1$s. This photo is not saved.</string>
     <string name="test_shot_retake">Retake</string>
     <string name="test_shot_done">Done</string>
+    <string name="test_shot_keep">Lock for this session</string>
+    <string name="lock_exposure">Exposure</string>
+    <string name="lock_focus">Focus</string>
+    <string name="lock_white_balance">White balance</string>
+    <string name="test_shot_unavailable">%1$s (unavailable)</string>
+    <string name="test_shot_locked">Locked · %1$s</string>
+    <string name="lock_separator">", "</string>
     <string name="folder_select">Select</string>
     <string name="folder_cancel_selection">Cancel selection</string>
     <string name="folder_select_all">Select all</string>
@@ -234,7 +241,7 @@
     <string name="validation_battery">Set low battery from 0 to 100 in advanced settings.</string>
     <string name="validation_free_space">Set low free space to 0 or more in advanced settings.</string>
     <string name="button_test_shot">Test shot</string>
-    <string name="test_shot_note">Check framing and photo size</string>
+    <string name="test_shot_note">Check framing and size, or lock camera settings</string>
     <string name="test_shot_measured">Sizes use your test shot, %1$s per photo</string>
     <string name="device_ready">Device is ready</string>
     <string name="device_ready_detail">Charging %1$d%%, %2$s free</string>
