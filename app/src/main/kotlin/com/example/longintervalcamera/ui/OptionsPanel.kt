@@ -13,6 +13,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.Toast
 import com.example.longintervalcamera.R
 import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionRepository
@@ -156,6 +157,7 @@ class OptionsPanel(private val activity: Activity, private val onChange: () -> U
 
         fun openPowerSettings(activity: Activity) {
             runCatching { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                .onFailure { Toast.makeText(activity, R.string.power_settings_unavailable, Toast.LENGTH_LONG).show() }
         }
     }
 }
