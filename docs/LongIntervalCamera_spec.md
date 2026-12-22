@@ -1,6 +1,6 @@
 # LongIntervalCamera 仕様書
 
-対象は [v1.4.1](https://github.com/shiromatz/android-interval-timer-camera/releases/tag/v1.4.1) です。操作手順と画面例は [日本語版README](../README.ja.md#使い方) と [English README](../README.md#usage) に掲載しています。
+対象は [v1.5.0](https://github.com/shiromatz/android-interval-timer-camera/releases/tag/v1.5.0) です。操作手順と画面例は [日本語版README](../README.ja.md#使い方) と [English README](../README.md#usage) に掲載しています。
 
 ## 1. 目的
 
@@ -64,7 +64,7 @@ Android 8.0以上で背面カメラを備えた端末に、[GitHub Releases](htt
 
 省電力機能により、画面消灯中などは撮影が遅れる場合がある。
 
-- 1分以上の間隔では、次の撮影予定が未来なら `AlarmManager` で1回ずつ予約する。正確な時刻のアラームは使用しない。
+- 1分以上の間隔では、黒画面を含む点灯中はフォアグラウンドサービス内のタイマーで待つ。完全消灯中は準備開始時刻に端末を起こすため、`AlarmManager` のアラームを1件併用する。種類は「画面と電力」の選択と端末の許可状態で決める（18.1節）。再点灯時と準備開始時にアラームを取り消す。消灯中の精度は保証しない。
 - 1分未満では、フォアグラウンドサービス内で次の撮影まで待つ。完全消灯中の間隔精度は保証しない。
 
 ### 5.3 端末再起動時の扱い
@@ -110,7 +110,7 @@ Android 8.0以上で背面カメラを備えた端末に、[GitHub Releases](htt
 - 入力に誤りがある間は `設定を確認` と理由を表示し、`撮影開始` を押せなくする。
 - 入力欄を開いていないときは、下の領域に次を並べる。
   - 試し撮り
-  - 撮影中は画面を暗くする（初期値はオン）
+  - `画面と電力` には選択中のモードを表示する。押すと3択になり、`決定` で戻る。初期値は `黒画面で点灯を維持`。開始確認時にもモードを表示する。
   - 端末の確認欄には充電状態と空き容量を表示する。問題があれば充電、空き容量、バッテリー最適化などの警告を表示する。
   - `前回の撮影` には状態と枚数を表示する。エラーで停止した場合は理由と対処も表示する。押すと画像一覧を開く。
 - 右上のボタンから詳細設定画面を開く。
@@ -138,6 +138,8 @@ v1.4.1ではステータスバーの背景をスクロール領域の外に置�
 ### 7.2 試し撮り
 
 - セッションと同じカメラ処理とJPEG品質で1枚撮影し、画面に表示する
+- 表示中の写真から露出・ピント・ホワイトバランスを個別に選び、完了で今回のセッションに反映する。選ばなかった項目は自動調整とする。準備画面と開始前の確認画面に固定項目を表示する
+- 撮り直しは自動設定で行い、チェックを外す。戻る操作や撮影失敗時は確定済みの選択を変更しない。端末が手動設定に対応していない項目や静止画の撮影結果から値が得られない項目は選べない
 - 画像は保存しない。表示後に一時ファイルを削除する
 - 同じJPEG品質の間は、そのファイルサイズを必要容量の計算に使う
 - 撮影中のセッションがある間は使えない
@@ -176,7 +178,7 @@ v1.4.1ではステータスバーの背景をスクロール領域の外に置�
 - 画面輝度を最低にする
 - 黒画面を閉じるには1.5秒長押ししてから確認する。撮影は継続する。戻る操作では閉じない
 
-- 黒画面表示中は画面の点灯を維持する。秒単位の撮影では黒画面表示を推奨する。
+- 黒画面表示中は画面の点灯を維持する。どのモードでも撮影中に黒画面を開閉できる。手動で開閉しても、消灯時の動作や次回の設定は変えない。
 - 端末の省電力設定によっては停止する可能性があるため、初回起動時にバッテリー最適化除外を案内する
 
 ---
@@ -187,8 +189,10 @@ v1.4.1ではステータスバーの背景をスクロール領域の外に置�
 
 [CameraCaptureManager](../app/src/main/kotlin/com/example/longintervalcamera/camera/CameraCaptureManager.kt) はCameraXの `CameraSelector.DEFAULT_BACK_CAMERA` と `ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY` を使う。JPEG品質の初期値は90。
 
-- 試し撮りを含め、カメラを接続するたびに [SettleTracker](../app/src/main/kotlin/com/example/longintervalcamera/camera/SettleTracker.kt) が自動露出・オートフォーカス・オートホワイトバランスを確認する。端末が報告する項目に調整中のものがない状態が5フレーム続けば撮影に進む。状態を取得できない項目も許容する。
+- [ManualControls](../app/src/main/kotlin/com/example/longintervalcamera/camera/ManualControls.kt) は試し撮りの静止画の撮影結果から、露光時間とISO感度、レンズの合焦位置、ホワイトバランスのゲインと色変換行列を取得する。選んだ項目だけ自動調整を切り、初回と再接続のたびに同じ背面カメラに値を設定する。
+- 試し撮りを含め、カメラを接続するたびに [SettleTracker](../app/src/main/kotlin/com/example/longintervalcamera/camera/SettleTracker.kt) が固定していない項目の自動調整を確認する。端末が報告する項目に調整中のものがない状態が5フレーム続けば撮影に進む。状態を取得できない項目も許容する。
 - 初期化後の待ち時間は最大5秒。安定を確認できずに期限を迎えても撮影を試みる。
+- 未接続のときは予定の最大6秒前からカメラを開き、自動調整を始める。準備中も状態は `WAITING` とし、予定時刻まではファイルを作らず撮影も依頼しない。事前接続に失敗したら予定時刻に通常の初期化を試みる。
 - 1分以上の間隔では1枚ごとに接続し、撮影後に解放する。1分未満では接続を再利用し、接続が続く限り安定待ちを繰り返さない。一時停止・終了時や電池不足による見送り時には解放する。
 
 ### 9.2 撮影処理
@@ -196,7 +200,7 @@ v1.4.1ではステータスバーの背景をスクロール領域の外に置�
 1. セッションが有効で、目標枚数に達していないことを確認する。
 2. 期間・日時指定では、予定時刻が期限を過ぎた場合、または現在時刻が期限を撮影間隔より長く過ぎた場合に完了する。
 3. 電池残量と空き容量を確認する。下限を下回った場合は第17節の処理を行う。
-4. 未接続の場合は背面カメラを初期化し、自動調整が安定するまで待つ。
+4. 事前に接続した背面カメラがあればそのまま使い、なければ初期化する。準備中に経過した時間も含めて自動調整の安定を最大5秒待つ。
 5. 撮影を依頼する直前の時刻を取得し、JPEGファイル名を生成する。
 6. `ImageCapture.takePicture()` で撮影し、保存結果を待つ。初期化を含む撮影処理が120秒で終わらない場合は撮影失敗とする。
 7. 結果をログに記録し、保存に成功した場合だけ保存枚数を増やす。
@@ -308,7 +312,9 @@ error_message
 
 ### 13.2 セッション設定と進捗
 
-[SessionConfig](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionConfig.kt) に開始日時、撮影間隔、終了条件、保存先、JPEG品質、電池残量と空き容量の下限、黒画面の設定を保持する。進捗には次回予定、保存枚数、失敗・見送り件数、最終結果、連続失敗の回数や起点、最終画像の処理中を示す `pendingFinalShot` などを含む。
+[SessionConfig](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionConfig.kt) に開始日時、撮影間隔、終了条件、保存先、JPEG品質、撮影条件の固定値、電池残量と空き容量の下限、画面と電力のモードを保持する。固定値は一時停止・再開をまたいで維持し、次のセッションには引き継がない。固定値のない旧版のセッションはすべて自動調整とする。進捗には次回予定、保存枚数、失敗・見送り件数、最終結果、連続失敗の回数や起点、最終画像の処理中を示す `pendingFinalShot` などを含む。
+
+画面と電力は `screen_mode` に列挙名を保存し、次回にも引き継ぐ。予約中・撮影中・一時停止中の復元でもこの値を優先し、未設定または未知の値なら旧 `blackout` のオンを `DIM`、オフを `BATTERY` とする。旧版との互換性のため `blackout` も保存する。
 
 [EndCondition](../app/src/main/kotlin/com/example/longintervalcamera/data/EndCondition.kt) は期間と日時を `Timed`、枚数を `Count`、手動を `Manual` で表す。`Timed` は期間から計算した期限か、直接指定した日時かを区別する。
 
@@ -334,7 +340,7 @@ enum class SessionStatus {
 
 - 開始・終了日時は端末の日時を基準とする。秒単位の連続撮影では経過時間を基準に次回まで待機する。
 - 秒単位の開始予約もサービス内で待機する。開始の1分前まではスリープを抑止しないため、完全消灯中は開始が遅れる場合がある。
-- 次回撮影の待機とアラーム予約を重複させない。
+- 1分以上の間隔では消灯・再点灯・時計変更・アラーム受信のたびに同じ待機処理が予定時刻までの残り時間を再計算する。アラームに渡す識別用の時刻は撮影予定時刻とし、準備開始時刻と区別する。アラーム受信時に別の撮影処理を並行して開始しない。
 - 繰り返しアラームは使わない
 - 予定時刻を永続化する
 - アプリ再起動時に未完了セッションを検出する
@@ -446,7 +452,10 @@ nextScheduledTime = previousScheduledTime + intervalMillis
 
 ### 18.1 基本方針
 
-- 1分以上の間隔では撮影時だけカメラを開く
+- `黒画面で点灯を維持`（DIM）はアプリ画面から開始・再開すると黒画面を開く。電源ボタンなどで完全消灯した後は `電池の持ちを優先`（BATTERY）と同じく、起床に `setAndAllowWhileIdle` を使う。
+- `消灯時の遅れを抑える`（TIMING）とBATTERYでは端末の設定に従って消灯する。1分以上の間隔でTIMINGを選んだときだけ、消灯中の起床に `setExactAndAllowWhileIdle` を使う。API 31以降は `canScheduleExactAlarms()` を確認する。利用不可なら準備画面で案内し、設定時の権限変更も含め `setAndAllowWhileIdle` に切り替える。
+- 1分以上の間隔では、予約開始待ちや撮影間の長い待機中にCPUを起こし続けない。アラーム受信からサービスへの引き継ぎは上限10秒の部分Wake Lockで保護する。予定の最大6秒前から保存までカメラを開き、その間は撮影用の部分Wake Lockを保持する。
+- 1分未満の間隔では、どのモードでも撮影の合間にカメラ接続とスリープ抑止を維持する。画面と電力の選択欄にこの旨を表示する。
 - 1分未満の間隔では開始確認時に発熱や電池消費について案内する
 - 1秒間隔の場合はさらに、撮影や保存が追いつかず一部の撮影を飛ばす可能性について注意を促す
 - 撮影中は直近の保存画像を表示し、ライブプレビューは使わない
@@ -556,7 +565,7 @@ Kotlinのソースは [app/src/main/kotlin/com/example/longintervalcamera/](../a
 
 1. [MainActivity](../app/src/main/kotlin/com/example/longintervalcamera/MainActivity.kt) が [SetupPanel](../app/src/main/kotlin/com/example/longintervalcamera/ui/SetupPanel.kt) と [OptionsPanel](../app/src/main/kotlin/com/example/longintervalcamera/ui/OptionsPanel.kt) の設定を受け取り、[SessionForm](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionForm.kt) による入力検証を経て開始を確認する。
 2. [SessionRepository](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionRepository.kt) に設定を保存し、[CaptureForegroundService](../app/src/main/kotlin/com/example/longintervalcamera/service/CaptureForegroundService.kt) が次の撮影を手配する。
-3. 1分以上の間隔で次回撮影が未来の場合は [CaptureAlarmScheduler](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmScheduler.kt) がアラームを予約する。[CaptureAlarmReceiver](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmReceiver.kt) は保存済みの状態と予定時刻を照合してから、撮影要求をサービスに渡す。
+3. サービス内で撮影準備の開始を待つ。1分以上の間隔で画面が完全に消灯した場合は [CaptureAlarmScheduler](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmScheduler.kt) が起床用のアラームを予約する。[CaptureAlarmReceiver](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmReceiver.kt) は保存済みの状態と予定時刻を照合してサービスに通知する。
 4. [CameraCaptureManager](../app/src/main/kotlin/com/example/longintervalcamera/camera/CameraCaptureManager.kt) が撮影し、[ImageStorageManager](../app/src/main/kotlin/com/example/longintervalcamera/storage/ImageStorageManager.kt) が保存先を管理する。[CaptureLogger](../app/src/main/kotlin/com/example/longintervalcamera/logging/CaptureLogger.kt) が結果を記録する。
 5. サービスが進捗を更新して継続・完了・一時停止・停止を判断し、[SessionNotifier](../app/src/main/kotlin/com/example/longintervalcamera/notification/SessionNotifier.kt) が通知を更新する。
 6. [FolderActivity](../app/src/main/kotlin/com/example/longintervalcamera/FolderActivity.kt) と [LogActivity](../app/src/main/kotlin/com/example/longintervalcamera/LogActivity.kt) からセッションごとに画像とログを確認・共有できる。

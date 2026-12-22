@@ -116,7 +116,8 @@
     <string name="start_later">Set date/time</string>
     <string name="check_not_charging">Not charging (%1$d%%). Keep the device plugged in for long sessions.</string>
     <string name="check_storage_low">%1$s free. The session may run out of space.</string>
-    <string name="check_screen_off">Captures may be late once the screen turns off. Use blackout mode for short intervals.</string>
+    <string name="check_screen_off">Captures may be late when the screen turns off. For steadier timing, keep the screen dim.</string>
+    <string name="check_exact_unavailable">Exact alarms are unavailable. Captures may be late with the screen off. Tap to check battery optimization.</string>
     <string name="check_power_ok">Excluded from battery optimization</string>
     <string name="check_power_limited">Battery optimization may delay or stop captures.</string>
     <string name="folder_auto_hint">Automatic (start date/time)</string>
@@ -129,6 +130,13 @@
     <string name="test_shot_size">%1$s. This photo is not saved.</string>
     <string name="test_shot_retake">Retake</string>
     <string name="test_shot_done">Done</string>
+    <string name="test_shot_keep">Lock for this session</string>
+    <string name="lock_exposure">Exposure</string>
+    <string name="lock_focus">Focus</string>
+    <string name="lock_white_balance">White balance</string>
+    <string name="test_shot_unavailable">%1$s (unavailable)</string>
+    <string name="test_shot_locked">Locked · %1$s</string>
+    <string name="lock_separator">", "</string>
     <string name="folder_select">Select</string>
     <string name="folder_cancel_selection">Cancel selection</string>
     <string name="folder_select_all">Select all</string>
@@ -155,8 +163,14 @@
     <string name="label_save_folder_name">Folder name</string>
     <string name="label_min_battery_percent">Minimum battery percentage</string>
     <string name="label_min_free_space_gb">Minimum free space (GB)</string>
-    <string name="label_blackout_mode">Black screen during capture</string>
-    <string name="blackout_note">Long-press to return</string>
+    <string name="screen_power">Screen &amp; power</string>
+    <string name="screen_dim">Keep screen dim</string>
+    <string name="screen_dim_note">Keeps a black screen on for steadier timing. Touch and hold the screen for 1.5 seconds to return. Turning the screen off may delay shots.</string>
+    <string name="screen_timing">Reduce delays when screen is off</string>
+    <string name="screen_timing_note">Lets the screen turn off normally. Uses exact alarms when available. May use more battery.</string>
+    <string name="screen_battery">Prioritize battery life</string>
+    <string name="screen_battery_note">Lets the screen turn off normally. Android can delay shots to save power.</string>
+    <string name="screen_short_note">Below 1 minute, all modes keep the camera active between shots. Only the screen setting changes.</string>
     <string name="label_next_capture">Next photo</string>
     <string name="button_blackout_display">Show black screen</string>
     <string name="button_show_log">Log</string>
@@ -234,7 +248,7 @@
     <string name="validation_battery">Set low battery from 0 to 100 in advanced settings.</string>
     <string name="validation_free_space">Set low free space to 0 or more in advanced settings.</string>
     <string name="button_test_shot">Test shot</string>
-    <string name="test_shot_note">Check framing and photo size</string>
+    <string name="test_shot_note">Check framing and size, or lock camera settings</string>
     <string name="test_shot_measured">Sizes use your test shot, %1$s per photo</string>
     <string name="device_ready">Device is ready</string>
     <string name="device_ready_detail">Charging %1$d%%, %2$s free</string>
@@ -306,6 +320,6 @@
         <item quantity="other">%1$,d photos</item>
     </plurals>
     <string name="start_session_message">A notification is shown during capture. Power-saving settings on the device may delay captures.</string>
-    <string name="short_interval_notice">%1$s\n\nFor steadier timing, keep the black screen on during capture.</string>
+    <string name="short_interval_notice">%1$s\n\nBelow 1 minute, all modes keep the camera active between shots.</string>
     <string name="count_delay_note">Skipped or failed shots delay the end.</string>
 </resources>

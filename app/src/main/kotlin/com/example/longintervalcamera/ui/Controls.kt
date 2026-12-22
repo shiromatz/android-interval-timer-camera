@@ -6,7 +6,6 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.text.Editable
 import android.text.InputFilter
@@ -22,7 +21,6 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.Switch
 import com.example.longintervalcamera.R
 import com.example.longintervalcamera.util.DateTimeInput
 import java.text.Normalizer
@@ -302,26 +300,6 @@ class ListRow(context: Context, icon: Int, onClick: (() -> Unit)?, end: View? = 
             image.imageTintList = ColorStateList.valueOf(context.getColor(color))
         }
     }
-}
-
-fun Context.pillSwitch(description: CharSequence, onChange: () -> Unit): Switch = Switch(this).apply {
-    val checked = intArrayOf(android.R.attr.state_checked)
-    trackDrawable = GradientDrawable().apply {
-        cornerRadius = dp(16).toFloat()
-        setSize(dp(56), dp(32))
-        color = ColorStateList(arrayOf(checked, intArrayOf()), intArrayOf(getColor(R.color.accent), getColor(R.color.switch_off)))
-    }
-    trackTintList = null
-    thumbDrawable = InsetDrawable(GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setSize(dp(24), dp(24))
-        setColor(getColor(R.color.on_accent))
-    }, dp(4))
-    thumbTintList = null
-    switchMinWidth = dp(56)
-    minHeight = dp(48)
-    contentDescription = description
-    setOnCheckedChangeListener { _, _ -> onChange() }
 }
 
 fun Context.numberEdit(label: String, digits: Int, onChange: () -> Unit): EditText =

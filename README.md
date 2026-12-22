@@ -14,7 +14,7 @@ Watch a flower open over an hour or follow a garden through the seasons. LongInt
 | :---: | :---: | :---: |
 | ![Start now and take a photo every minute for 30 minutes, with 31 photos expected](docs/screenshots/en/setup.png) | ![Latest flower photo, countdown to the next shot and 15 of 30 photos saved](docs/screenshots/en/capture.png) | ![Grid of 15 flower photos, newest first](docs/screenshots/en/photos.png) |
 
-*LongIntervalCamera v1.4.1 on an Android 15 emulator. The [flower images](#license) and times are examples.*
+*The setup screen shows v1.5.0. The capture and photo screens show v1.4.1. All three were taken on an Android 15 emulator. The [flower images](#license) and times are examples.*
 
 ## Try It Quickly
 
@@ -31,7 +31,7 @@ adb install -r LongIntervalCamera-release.apk
 ## Features
 
 - Start now or schedule a start. Stop after a duration, at a specific time, after saving a set number of photos, or manually.
-- Check framing and file size with a test shot. Set the folder name, JPEG quality, and battery and storage limits.
+- Check framing and file size with a test shot. Lock exposure, focus, and white balance independently. Set the folder name, JPEG quality, and battery and storage limits.
 - Follow progress from the ongoing notification. Pause, resume, or use the black screen to keep the display dim.
 - Review, share, and delete photos by session. Filter the log to see failed or skipped captures and share the CSV.
 - Choose a light or dark theme, or follow the device setting. The app uses Japanese on devices set to Japanese and English otherwise.
@@ -43,9 +43,9 @@ adb install -r LongIntervalCamera-release.apk
 
 ## Usage
 
-1. Tap `Test shot` to check the framing. The app discards the photo but uses its size to estimate storage as long as the JPEG quality stays the same.
+1. Tap `Test shot` to check the framing. Select any [settings to lock](#locking-settings-from-a-test-shot) and tap `Done`. The app discards the photo but uses its size to estimate storage as long as the JPEG quality stays the same.
 2. Tap a highlighted value in the sentence at the top to change the start, interval, or [end condition](#choosing-when-to-stop). Enter a number (including full-width digits) or choose a preset, then tap `Done`. Dates and times also have calendar and clock pickers.
-3. Check the estimated photo count, storage, and end time. Resolve any device warnings. If you see `Check the settings`, correct the indicated value to enable `Start capture`.
+3. Choose a [screen and power mode](#screen-and-power). Check the estimated photo count, storage, and end time. Resolve any device warnings. If you see `Check the settings`, correct the indicated value to enable `Start capture`.
 4. To change the folder name, JPEG quality, battery and free space limits, or theme, tap the sliders at the top right to open `Advanced settings`.
 5. Tap `Start capture`, review the schedule, and tap `Start`. With the defaults, the first photo is due immediately and the 31st at 30 minutes.
 
@@ -53,9 +53,33 @@ adb install -r LongIntervalCamera-release.apk
 | :---: | :---: | :---: |
 | ![Setting a 10-second interval with the number field, stepper or presets](docs/screenshots/en/interval.png) | ![Photos selected with a target of 300 saved photos and an estimate of 600 MB](docs/screenshots/en/end-condition.png) | ![Folder name, JPEG quality, low battery and free space limits, and theme](docs/screenshots/en/settings.png) |
 
+### Locking settings from a test shot
+
+Select `Exposure`, `Focus`, or `White balance` in any combination. The session uses the selected values from the displayed photo from the first shot onward, even after a pause or when the camera reopens. Unchecked settings stay automatic. For a sunrise, for example, you can lock focus and white balance and let exposure follow the changing light.
+
+<img src="docs/screenshots/en/test-shot.png" width="420" alt="Test shot controls on a Pixel 9 with focus and white balance locked and exposure left on automatic">
+
+`Retake` takes a new automatic photo and clears the checkboxes. Tap `Done` to replace your choices, or go back to keep the previous ones. To clear all locks, take another test shot and tap `Done` with nothing checked. Review the locks on the setup screen or before confirming the start. A new session starts with no locks.
+
+A setting is unavailable if the camera cannot report or reapply its value. Image processing can still affect how the photos look.
+
+### Screen and power
+
+Tap `Screen & power` before starting. The app remembers your choice for the next session.
+
+<img src="docs/screenshots/en/screen-power.png" width="300" alt="Screen and power settings showing the three modes and when to use them">
+
+| Mode | How it works |
+| --- | --- |
+| Keep screen dim (default) | Keeps a dim black screen on to help stabilize timing. Pressing the power button turns the display off and can delay shots. |
+| Reduce delays when screen is off | Lets the display turn off normally. At intervals of 1 minute or more, the app uses exact alarms when available to wake up for each shot. This may use more battery. |
+| Prioritize battery life | Lets the display turn off normally. Android can group wakeups to save power, so shots may be late. |
+
+Below 1 minute, all modes keep the camera active between shots. Only the display behavior changes. If you previously turned off `Black screen during capture`, the app keeps that behavior with `Prioritize battery life`.
+
 ### During and after capture
 
-`Black screen during capture` is on by default. Press and hold the dark screen for 1.5 seconds and confirm to see progress. Capture continues. Tap `Show black screen` to dim the display again.
+Tap the black screen to check progress. Press and hold for 1.5 seconds and confirm to close it. Capture continues. In any mode, tap `Show black screen` to dim the display without changing the selected mode.
 
 The capture screen shows the latest photo, the countdown to the next shot, the number saved, and any failures. You can pause or resume from this screen or the notification. To finish early, tap `End` and confirm with `Stop`.
 
@@ -92,7 +116,11 @@ Use blackout mode to keep the screen on at low brightness. Timing may vary when 
 
 ### Camera warm-up
 
-Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for auto exposure, autofocus, and auto white balance to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
+For intervals of a minute or more, the app uses its own timer while the screen is on, including in black screen mode. It opens the camera up to 6 seconds before each scheduled shot and releases it after saving. The camera indicator may appear during preparation. The app waits until the scheduled time to request the photo. If you start immediately, camera setup begins when you tap `Start`.
+
+When the display turns off, the app sets one wakeup alarm for the start of preparation. It keeps the CPU awake from preparation through saving and lets it sleep between shots. If exact alarms are unavailable, the app uses a flexible alarm. Check the battery optimization setting if the app shows a warning. Android can limit even exact alarms in deep sleep. Camera startup or saving can also delay shots.
+
+Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for the remaining automatic settings to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
 
 ## Storage
 

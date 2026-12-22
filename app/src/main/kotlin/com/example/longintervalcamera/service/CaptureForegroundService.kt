@@ -1,17 +1,21 @@
 package com.example.longintervalcamera.service
 
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import com.example.longintervalcamera.camera.CameraCaptureOutcome
 import com.example.longintervalcamera.camera.CameraCaptureManager
 import com.example.longintervalcamera.data.CaptureResult
 import com.example.longintervalcamera.data.EndCondition
+import com.example.longintervalcamera.data.ScreenMode
 import com.example.longintervalcamera.data.SessionConfig
 import com.example.longintervalcamera.data.SessionRepository
 import com.example.longintervalcamera.data.SessionStatus
@@ -31,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,6 +52,14 @@ class CaptureForegroundService : Service() {
     private lateinit var notifier: SessionNotifier
     private var captureJob: Job? = null
 
+    // Only the coroutine owning the slot may start a capture. Signals just invalidate its wait.
+    private val clockChanged = Channel<Unit>(Channel.CONFLATED)
+    private val clockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            clockChanged.trySend(Unit)
+        }
+    }
+
     // The attempt whose photo has been requested but not recorded yet.
     private var shotJob: Job? = null
     private var endJob: Job? = null
@@ -59,6 +72,12 @@ class CaptureForegroundService : Service() {
         logger = CaptureLogger(storageManager)
         cameraCaptureManager = CameraCaptureManager(this)
         notifier = SessionNotifier(this)
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_TIME_CHANGED)
+        }
+        ContextCompat.registerReceiver(this, clockReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -81,10 +100,11 @@ class CaptureForegroundService : Service() {
             ACTION_START -> handleStart(current)
             ACTION_CAPTURE -> {
                 val scheduled = intent?.getLongExtra(CaptureAlarmReceiver.EXTRA_SCHEDULED_TIME, 0L) ?: 0L
-                if (current.status == SessionStatus.WAITING && current.nextCaptureTimeMillis == scheduled &&
-                    captureJob?.isActive != true
-                ) {
-                    queueCapture(current, slotAt(scheduled))
+                if (current.status == SessionStatus.WAITING && current.nextCaptureTimeMillis == scheduled) {
+                    if (captureJob?.isActive == true) clockChanged.trySend(Unit)
+                    else queueCapture(current, slotAt(scheduled))
+                } else {
+                    CaptureAlarmReceiver.releaseHandoff()
                 }
             }
             // A stop that is already waiting for the last photo must not turn into a pause.
@@ -99,7 +119,9 @@ class CaptureForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        unregisterReceiver(clockReceiver)
         serviceScope.cancel()
+        CaptureAlarmReceiver.releaseHandoff()
         cameraCaptureManager.shutdown()
         super.onDestroy()
     }
@@ -148,6 +170,7 @@ class CaptureForegroundService : Service() {
 
     private fun cancelPending() {
         scheduler.cancel()
+        CaptureAlarmReceiver.releaseHandoff()
         captureJob?.cancel()
         captureJob = null
         cameraCaptureManager.release()
@@ -220,14 +243,30 @@ class CaptureForegroundService : Service() {
         return Slot(wallTime, SystemClock.elapsedRealtime() + remaining)
     }
 
-    private fun queueCapture(config: SessionConfig, target: Slot) {
-        val short = CaptureInterval.isShort(config.intervalMillis)
-        if (!short && target.elapsedTime > SystemClock.elapsedRealtime()) {
-            scheduler.schedule(target.wallTime)
-            return
+    private suspend fun awaitLongInterval(wallTime: Long, preferExact: Boolean) {
+        val power = getSystemService(PowerManager::class.java)
+        var alarmArmed = false
+        while (true) {
+            val remaining = wallTime - TimeUtils.nowMillis() - PREPARE_MILLIS
+            if (remaining <= 0L) break
+            // A clock change may have moved the deadline back after a one-shot alarm fired.
+            // Replacing the same PendingIntent keeps at most one wakeup for this slot.
+            if (!power.isInteractive) {
+                scheduler.schedule(wallTime, PREPARE_MILLIS, preferExact)
+                alarmArmed = true
+            } else if (alarmArmed) {
+                scheduler.cancel()
+                alarmArmed = false
+            }
+            CaptureAlarmReceiver.releaseHandoff()
+            withTimeoutOrNull(remaining) { clockChanged.receive() }
         }
+        if (alarmArmed) scheduler.cancel()
+    }
+
+    private fun queueCapture(config: SessionConfig, target: Slot) {
         captureJob = serviceScope.launch {
-            // An inexact alarm can miss several short slots even with the screen on.
+            val short = CaptureInterval.isShort(config.intervalMillis)
             // During a distant start wait, follow device time without holding a wake lock.
             var slot = target
             val minute = CaptureInterval.MINUTES.unitMillis
@@ -235,19 +274,63 @@ class CaptureForegroundService : Service() {
                 delay((slot.wallTime - TimeUtils.nowMillis() - minute).coerceAtMost(minute))
                 slot = slotAt(target.wallTime)
             }
-            val wakeLock = acquireCaptureWakeLock()
-            try {
-                delay(slot.elapsedTime - SystemClock.elapsedRealtime())
-                if (repository.getSession() != config) return@launch
-                // After a late start or a long sleep, skip expired slots rather than
-                // taking a catch-up shot immediately before the next scheduled one.
-                if (short && SystemClock.elapsedRealtime() - slot.elapsedTime >= config.intervalMillis) {
-                    scheduleAfterAttempt(config, slot)
-                } else {
-                    performCapture(config, slot)
+            while (true) {
+                if (!short) awaitLongInterval(slot.wallTime, config.screenMode == ScreenMode.TIMING)
+                val wakeLock = acquireCaptureWakeLock()
+                try {
+                    CaptureAlarmReceiver.releaseHandoff()
+                    if (short) {
+                        val lead = if (cameraCaptureManager.isBound) 0L else PREPARE_MILLIS
+                        delay(slot.elapsedTime - SystemClock.elapsedRealtime() - lead)
+                    }
+                    if (repository.getSession() != config) return@launch
+                    if (!awaitShot(config, slot, short)) {
+                        // The wall clock moved back during preparation. Release until the new lead time.
+                        cameraCaptureManager.release()
+                        continue
+                    }
+                    if (repository.getSession() != config) {
+                        cameraCaptureManager.release()
+                        return@launch
+                    }
+                    if (short && SystemClock.elapsedRealtime() - slot.elapsedTime >= config.intervalMillis) {
+                        // A long sleep can put a short session several slots behind.
+                        scheduleAfterAttempt(config, slot)
+                    } else {
+                        performCapture(config, slot)
+                    }
+                    return@launch
+                } finally {
+                    if (wakeLock.isHeld) wakeLock.release()
                 }
-            } finally {
-                if (wakeLock.isHeld) wakeLock.release()
+            }
+        }
+    }
+
+    /** Keep WAITING until the deadline. The normal attempt still checks the limits and end condition. */
+    private suspend fun awaitShot(config: SessionConfig, slot: Slot, short: Boolean): Boolean {
+        fun remaining() = if (short) {
+            slot.elapsedTime - SystemClock.elapsedRealtime()
+        } else {
+            slot.wallTime - TimeUtils.nowMillis()
+        }
+
+        if (!cameraCaptureManager.isBound && remaining() in 1L..PREPARE_MILLIS &&
+            !config.targetReached && !config.endCondition.excludes(slot.wallTime) &&
+            BatteryUtils.batteryPercent(this) >= config.minBatteryPercent &&
+            StorageUtils.freeSpaceBytes(storageManager.sessionDirectory(config)) >= config.minFreeSpaceBytes
+        ) {
+            withTimeoutOrNull(remaining()) {
+                cameraCaptureManager.prepare(config.jpegQuality, config.captureLocks)
+            }
+        }
+        while (true) {
+            val left = remaining()
+            if (left <= 0L) return true
+            when {
+                short -> delay(left)
+                left > PREPARE_MILLIS -> return false
+                else -> withTimeoutOrNull(left) { clockChanged.receive() }
             }
         }
     }
@@ -322,6 +405,7 @@ class CaptureForegroundService : Service() {
                     storageManager.imageTarget(runningConfig, actualTime)
                 },
                 jpegQuality = runningConfig.jpegQuality,
+                locks = runningConfig.captureLocks,
                 keepBound = short,
                 onRequested = {
                     // Only the final request needs a durable marker between request and accounting.
@@ -462,6 +546,7 @@ class CaptureForegroundService : Service() {
         const val ACTION_STOP = "com.example.longintervalcamera.action.STOP"
 
         private const val MAX_CAMERA_FAILURES = 3
+        private const val PREPARE_MILLIS = 6_000L
         private const val CAPTURE_WAKE_LOCK_TIMEOUT_MILLIS = 3L * 60L * 1000L
         private const val SHOT_GRACE_MILLIS = 10L * 1000L
         private const val CAPTURE_TIMEOUT_MILLIS = 120L * 1000L
