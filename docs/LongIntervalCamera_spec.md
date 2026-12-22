@@ -64,7 +64,7 @@ Android 8.0以上で背面カメラを備えた端末に、[GitHub Releases](htt
 
 省電力機能により、画面消灯中などは撮影が遅れる場合がある。
 
-- 1分以上の間隔では、次の撮影予定が未来なら `AlarmManager` で1回ずつ予約する。正確な時刻のアラームは使用しない。
+- 1分以上の間隔では、黒画面を含む点灯中はフォアグラウンドサービス内のタイマーで待つ。完全消灯中は準備開始時刻に端末を起こすため、`AlarmManager` の不正確なアラームを1件併用する。再点灯時と準備開始時にアラームを取り消す。消灯中の精度は保証しない。
 - 1分未満では、フォアグラウンドサービス内で次の撮影まで待つ。完全消灯中の間隔精度は保証しない。
 
 ### 5.3 端末再起動時の扱い
@@ -192,6 +192,7 @@ v1.4.1ではステータスバーの背景をスクロール領域の外に置�
 - [ManualControls](../app/src/main/kotlin/com/example/longintervalcamera/camera/ManualControls.kt) は試し撮りの静止画の撮影結果から、露光時間とISO感度、レンズの合焦位置、ホワイトバランスのゲインと色変換行列を取得する。選んだ項目だけ自動調整を切り、初回と再接続のたびに同じ背面カメラに値を設定する。
 - 試し撮りを含め、カメラを接続するたびに [SettleTracker](../app/src/main/kotlin/com/example/longintervalcamera/camera/SettleTracker.kt) が固定していない項目の自動調整を確認する。端末が報告する項目に調整中のものがない状態が5フレーム続けば撮影に進む。状態を取得できない項目も許容する。
 - 初期化後の待ち時間は最大5秒。安定を確認できずに期限を迎えても撮影を試みる。
+- 未接続のときは予定の最大6秒前からカメラを開き、自動調整を始める。準備中も状態は `WAITING` とし、予定時刻まではファイルを作らず撮影も依頼しない。事前接続に失敗したら予定時刻に通常の初期化を試みる。
 - 1分以上の間隔では1枚ごとに接続し、撮影後に解放する。1分未満では接続を再利用し、接続が続く限り安定待ちを繰り返さない。一時停止・終了時や電池不足による見送り時には解放する。
 
 ### 9.2 撮影処理
@@ -199,7 +200,7 @@ v1.4.1ではステータスバーの背景をスクロール領域の外に置�
 1. セッションが有効で、目標枚数に達していないことを確認する。
 2. 期間・日時指定では、予定時刻が期限を過ぎた場合、または現在時刻が期限を撮影間隔より長く過ぎた場合に完了する。
 3. 電池残量と空き容量を確認する。下限を下回った場合は第17節の処理を行う。
-4. 未接続の場合は背面カメラを初期化し、自動調整が安定するまで待つ。
+4. 事前に接続した背面カメラがあればそのまま使い、なければ初期化する。準備中に経過した時間も含めて自動調整の安定を最大5秒待つ。
 5. 撮影を依頼する直前の時刻を取得し、JPEGファイル名を生成する。
 6. `ImageCapture.takePicture()` で撮影し、保存結果を待つ。初期化を含む撮影処理が120秒で終わらない場合は撮影失敗とする。
 7. 結果をログに記録し、保存に成功した場合だけ保存枚数を増やす。
@@ -337,7 +338,7 @@ enum class SessionStatus {
 
 - 開始・終了日時は端末の日時を基準とする。秒単位の連続撮影では経過時間を基準に次回まで待機する。
 - 秒単位の開始予約もサービス内で待機する。開始の1分前まではスリープを抑止しないため、完全消灯中は開始が遅れる場合がある。
-- 次回撮影の待機とアラーム予約を重複させない。
+- 1分以上の間隔では消灯・再点灯・時計変更・アラーム受信のたびに同じ待機処理が予定時刻までの残り時間を再計算する。アラームに渡す識別用の時刻は撮影予定時刻とし、準備開始時刻と区別する。アラーム受信時に別の撮影処理を並行して開始しない。
 - 繰り返しアラームは使わない
 - 予定時刻を永続化する
 - アプリ再起動時に未完了セッションを検出する
@@ -449,7 +450,7 @@ nextScheduledTime = previousScheduledTime + intervalMillis
 
 ### 18.1 基本方針
 
-- 1分以上の間隔では撮影時だけカメラを開く
+- 1分以上の間隔では予定の最大6秒前から保存までカメラを開き、その間だけスリープを抑止する
 - 1分未満の間隔では開始確認時に発熱や電池消費について案内する
 - 1秒間隔の場合はさらに、撮影や保存が追いつかず一部の撮影を飛ばす可能性について注意を促す
 - 撮影中は直近の保存画像を表示し、ライブプレビューは使わない
@@ -559,7 +560,7 @@ Kotlinのソースは [app/src/main/kotlin/com/example/longintervalcamera/](../a
 
 1. [MainActivity](../app/src/main/kotlin/com/example/longintervalcamera/MainActivity.kt) が [SetupPanel](../app/src/main/kotlin/com/example/longintervalcamera/ui/SetupPanel.kt) と [OptionsPanel](../app/src/main/kotlin/com/example/longintervalcamera/ui/OptionsPanel.kt) の設定を受け取り、[SessionForm](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionForm.kt) による入力検証を経て開始を確認する。
 2. [SessionRepository](../app/src/main/kotlin/com/example/longintervalcamera/data/SessionRepository.kt) に設定を保存し、[CaptureForegroundService](../app/src/main/kotlin/com/example/longintervalcamera/service/CaptureForegroundService.kt) が次の撮影を手配する。
-3. 1分以上の間隔で次回撮影が未来の場合は [CaptureAlarmScheduler](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmScheduler.kt) がアラームを予約する。[CaptureAlarmReceiver](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmReceiver.kt) は保存済みの状態と予定時刻を照合してから、撮影要求をサービスに渡す。
+3. サービス内で撮影準備の開始を待つ。1分以上の間隔で画面が完全に消灯した場合は [CaptureAlarmScheduler](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmScheduler.kt) が起床用のアラームを予約する。[CaptureAlarmReceiver](../app/src/main/kotlin/com/example/longintervalcamera/scheduler/CaptureAlarmReceiver.kt) は保存済みの状態と予定時刻を照合してサービスに通知する。
 4. [CameraCaptureManager](../app/src/main/kotlin/com/example/longintervalcamera/camera/CameraCaptureManager.kt) が撮影し、[ImageStorageManager](../app/src/main/kotlin/com/example/longintervalcamera/storage/ImageStorageManager.kt) が保存先を管理する。[CaptureLogger](../app/src/main/kotlin/com/example/longintervalcamera/logging/CaptureLogger.kt) が結果を記録する。
 5. サービスが進捗を更新して継続・完了・一時停止・停止を判断し、[SessionNotifier](../app/src/main/kotlin/com/example/longintervalcamera/notification/SessionNotifier.kt) が通知を更新する。
 6. [FolderActivity](../app/src/main/kotlin/com/example/longintervalcamera/FolderActivity.kt) と [LogActivity](../app/src/main/kotlin/com/example/longintervalcamera/LogActivity.kt) からセッションごとに画像とログを確認・共有できる。

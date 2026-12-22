@@ -100,6 +100,10 @@ Use blackout mode to keep the screen on at low brightness. Timing may vary when 
 
 ### Camera warm-up
 
+For intervals of a minute or more, the app uses its own timer while the screen is on, including in black screen mode. It opens the camera up to 6 seconds before each scheduled shot and releases it after saving. The camera indicator may appear during preparation. The app waits until the scheduled time to request the photo. If you start immediately, camera setup begins when you tap `Start`.
+
+When the screen switches off completely, the app also sets an Android alarm to wake it for preparation. Android can delay that alarm. For more consistent timing, keep `Black screen during capture` on. Camera startup or saving can still take longer than expected.
+
 Each time the app opens the camera, including for a test shot, it allows up to 5 seconds after camera setup for the remaining automatic settings to settle. It looks for five consecutive frames in which the device reports no adjustments in progress. If the wait times out, the app still requests the photo.
 
 ## Storage

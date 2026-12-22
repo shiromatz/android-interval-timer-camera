@@ -9,8 +9,10 @@ import android.os.Build
 class CaptureAlarmScheduler(private val context: Context) {
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
-    fun schedule(scheduledTimeMillis: Long) {
-        val triggerAtMillis = scheduledTimeMillis.coerceAtLeast(System.currentTimeMillis() + MIN_DELAY_MILLIS)
+    fun schedule(scheduledTimeMillis: Long, leadMillis: Long) {
+        // Wake for preparation, but keep the photo's original deadline as the slot identity.
+        val triggerAtMillis = (scheduledTimeMillis - leadMillis)
+            .coerceAtLeast(System.currentTimeMillis() + MIN_DELAY_MILLIS)
         val pendingIntent = capturePendingIntent(context, scheduledTimeMillis)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)

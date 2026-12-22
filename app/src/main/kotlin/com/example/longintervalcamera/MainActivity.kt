@@ -398,7 +398,7 @@ class MainActivity : android.app.Activity() {
                 config.pendingFinalShot -> config.paused(SessionConfig.RESULT_UNCERTAIN)
                 failed.needsFailurePause(now) -> failed.paused(SessionConfig.RESULT_FAILURE_PAUSE)
                 else -> {
-                    val canResume = !CaptureInterval.isShort(config.intervalMillis) || hasRequiredPermissions()
+                    val canResume = hasRequiredPermissions()
                     failed.copy(
                         status = if (canResume) SessionStatus.WAITING else SessionStatus.PAUSED,
                         nextCaptureTimeMillis = next
@@ -413,11 +413,7 @@ class MainActivity : android.app.Activity() {
             SessionNotifier(this).showPauseAlert(recovered)
         }
         if (recovered.status == SessionStatus.WAITING) {
-            if (CaptureInterval.isShort(recovered.intervalMillis)) {
-                CaptureForegroundService.start(this)
-            } else {
-                CaptureAlarmScheduler(this).schedule(next)
-            }
+            CaptureForegroundService.start(this)
         }
         return recovered
     }

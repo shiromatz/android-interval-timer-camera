@@ -42,6 +42,34 @@ import android.hardware.camera2.CaptureResult as Camera2Result
 class CameraCaptureManager(private val context: Context) {
     private val debug = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     private var boundCamera: BoundCamera? = null
+    val isBound: Boolean get() = boundCamera != null
+
+    /** Start metering without requesting a photo or creating a file. Capture retries a failed bind. */
+    @MainThread
+    suspend fun prepare(jpegQuality: Int, locks: CaptureLocks?) {
+        if (boundCamera != null) return
+        try {
+            bind(jpegQuality.coerceIn(1, 100), locks, testShot = false)
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Log.w("IntervalCapture", "Early camera setup failed, retrying at capture time", exception)
+        }
+    }
+
+    private suspend fun bind(quality: Int, locks: CaptureLocks?, testShot: Boolean): BoundCamera {
+        val provider = ProcessCameraProvider.awaitInstance(context)
+        currentCoroutineContext().ensureActive()
+        val camera = BoundCamera(provider, quality, locks, testShot)
+        try {
+            camera.bind()
+        } catch (exception: Exception) {
+            camera.close()
+            throw exception
+        }
+        boundCamera = camera
+        return camera
+    }
 
     // [createTarget] runs after the camera warm-up so it can use the current time.
     // [onRequested] runs just before the photo is requested. Cancelling after that does not stop
@@ -62,16 +90,12 @@ class CameraCaptureManager(private val context: Context) {
         var retain = false
         var target: ImageCaptureTarget? = null
         return try {
-            val warmup = if (!keepBound || camera == null || camera.jpegQuality != quality || camera.locks != locks) {
+            // keepBound controls retention after the shot. A long interval can already be prepared.
+            if (testShot || camera == null || camera.jpegQuality != quality || camera.locks != locks) {
                 release()
-                camera = BoundCamera(ProcessCameraProvider.awaitInstance(context), quality, locks, testShot)
-                boundCamera = camera
-                camera.bind()
-                // If metering never settles, take the photo and keep the original schedule.
-                camera.tracker.await(SETTLE_TIMEOUT_MILLIS).name
-            } else {
-                "REUSED"
+                camera = bind(quality, locks, testShot)
             }
+            val warmup = camera.awaitWarmup()
             currentCoroutineContext().ensureActive()
             val readyMs = SystemClock.elapsedRealtime()
             val output = createTarget()
@@ -162,7 +186,8 @@ class CameraCaptureManager(private val context: Context) {
         testShot: Boolean
     ) : LifecycleOwner {
         override val lifecycle = LifecycleRegistry(this)
-        val tracker = SettleTracker()
+        private val tracker = SettleTracker()
+        private var settleDeadline: Long? = null
         // Each test shot has its own binding and just one still request.
         private val still = if (testShot) CompletableDeferred<Pair<String, TotalCaptureResult>>() else null
         val imageCapture: ImageCapture = ImageCapture.Builder()
@@ -222,6 +247,14 @@ class CameraCaptureManager(private val context: Context) {
                 .build()
             lifecycle.currentState = Lifecycle.State.RESUMED
             provider.bindToLifecycle(this, selector, imageCapture)
+            settleDeadline = SystemClock.elapsedRealtime() + SETTLE_TIMEOUT_MILLIS
+        }
+
+        suspend fun awaitWarmup(): String {
+            val deadline = settleDeadline ?: return "REUSED"
+            settleDeadline = null
+            // Frames received during preparation count against the same five-second budget.
+            return tracker.await((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L)).name
         }
 
         fun close() {
