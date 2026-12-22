@@ -165,7 +165,7 @@
     <string name="label_min_free_space_gb">Minimum free space (GB)</string>
     <string name="screen_power">Screen &amp; power</string>
     <string name="screen_dim">Keep screen dim</string>
-    <string name="screen_dim_note">Keeps a black screen on for steadier timing. Long-press to return. Turning the screen off may delay shots.</string>
+    <string name="screen_dim_note">Keeps a black screen on for steadier timing. Touch and hold the screen for 1.5 seconds to return. Turning the screen off may delay shots.</string>
     <string name="screen_timing">Reduce delays when screen is off</string>
     <string name="screen_timing_note">Lets the screen turn off normally. Uses exact alarms when available. May use more battery.</string>
     <string name="screen_battery">Prioritize battery life</string>

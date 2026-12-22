@@ -161,7 +161,7 @@
     <string name="label_min_free_space_gb">空き容量の下限（GB）</string>
     <string name="screen_power">画面と電力</string>
     <string name="screen_dim">黒画面で点灯を維持</string>
-    <string name="screen_dim_note">画面を暗くして撮影間隔を安定させます。長押しで元に戻ります。電源ボタンで消灯すると撮影が遅れることがあります。</string>
+    <string name="screen_dim_note">画面を暗くして撮影間隔を安定させます。画面を1.5秒間長押しすると元に戻ります。電源ボタンで消灯すると撮影が遅れることがあります。</string>
     <string name="screen_timing">消灯時の遅れを抑える</string>
     <string name="screen_timing_note">端末の設定に従って消灯し、使える場合は正確なアラームで撮影の遅れを抑えます。電池消費が増えることがあります。</string>
     <string name="screen_battery">電池の持ちを優先</string>
